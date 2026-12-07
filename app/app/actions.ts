@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { CallError, logCall, setArchived, undoCall } from "@/lib/calls/log";
+import { KeepDateError, scheduleCallback } from "@/lib/calls/schedule";
 import { setQueueOrder, type QueueOrder, QUEUE_ORDERS } from "@/lib/dialer/queue";
 import { stockholmToUtc } from "@/lib/time";
 
@@ -90,6 +91,30 @@ export async function saveCall(input: {
     if (e instanceof CallError) return { ok: false, error: e.message };
     console.error("saveCall misslyckades", e);
     return { ok: false, error: "Kunde inte spara samtalet." };
+  }
+}
+
+/** Schemalägg (eller ta bort) en återkomst på företagskortet, utan att logga ett samtal. Tom `date` tar bort den. */
+export async function scheduleCallbackAction(input: { companyId: string; date: string | null; time: string | null }): Promise<SaveResult> {
+  const m = await requireMember();
+  if (!UUID.test(input.companyId)) return { ok: false, error: "Ogiltigt företag." };
+  const hasDate = !!input.date && /^\d{4}-\d{2}-\d{2}$/.test(input.date);
+  const hasTime = hasDate && !!input.time && /^\d{2}:\d{2}$/.test(input.time);
+  if (input.date && !hasDate) return { ok: false, error: "Ogiltigt datum." };
+  try {
+    await scheduleCallback({
+      orgId: m.org.id,
+      user: { id: m.user.id, email: m.user.email },
+      companyId: input.companyId,
+      callbackAt: hasDate ? stockholmToUtc(`${input.date}T${hasTime ? input.time : "00:00"}`) : null,
+      hasTime,
+    });
+    revalidatePath("/app", "layout");
+    return { ok: true, logId: "" };
+  } catch (e) {
+    if (e instanceof KeepDateError) return { ok: false, error: e.message };
+    console.error("scheduleCallback misslyckades", e);
+    return { ok: false, error: "Kunde inte spara återkomsten." };
   }
 }
 

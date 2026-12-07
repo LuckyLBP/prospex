@@ -89,7 +89,7 @@ export async function getCards(orgId: string, ids: string[]): Promise<DialerCard
     return [{
       id: r.id, name: r.name, phone: r.phone, email: r.email, website: r.website, orgnr: r.orgnr, city: r.city,
       signals: r.signals,
-      contact: k && k.outcome !== undefined && (k.outcome !== null || k.archived)
+      contact: k && k.outcome !== undefined && (k.outcome !== null || k.archived || k.next_callback_at !== null)
         ? {
             outcome: (k.outcome as CallOutcome | null) ?? null,
             note: (k.note as string | null) ?? null,

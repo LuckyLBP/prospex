@@ -9,6 +9,7 @@ import { formatDateTime } from "@/lib/time";
 import { formatSwedishPhone } from "@/lib/enrich/phone";
 import { signalNote } from "@/lib/signal-note";
 import type { DialerCard } from "@/lib/dialer/card-types";
+import ScheduleCallback from "./ScheduleCallback";
 
 const when = (iso: string) => formatDateTime(new Date(iso));
 
@@ -171,6 +172,8 @@ export default function CompanyPanel({ card, mode, me, copied, onCopy, draft, on
         {card.website && <a href={card.website} target="_blank" rel="noreferrer" className={PILL}><Globe size={15} />{website}</a>}
         {card.canScan && <ScanControl card={card} onDone={onScanDone} onNotice={onNotice} />}
       </div>
+
+      {!c?.archived && <ScheduleCallback companyId={card.id} nextCallbackAt={c?.nextCallbackAt ?? null} hasTime={c?.callbackHasTime ?? false} mustKeepDate={c?.outcome === "callback"} onChanged={onScanDone} />}
 
       {outcome}
 
