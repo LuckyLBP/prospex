@@ -107,6 +107,29 @@ export function callbackReminderEmail(o: { name: string; total: number; items: R
   return { subject, html, text };
 }
 
+export const newCompanies = (v: number) => (v === 1 ? "1 nytt företag" : `${v.toLocaleString("sv-SE")} nya företag`);
+export const newCount = (v: number) => (v === 0 ? "inget nytt" : v === 1 ? "1 ny" : `${v.toLocaleString("sv-SE")} nya`);
+
+/** Vardagsmorgonens rapport: källorna som hämtats och hur många nya företag de gav. */
+export function dailyReportEmail(o: { name: string; total: number; sources: { name: string; found: number; url: string }[]; more: number; url: string; settingsUrl: string }): Email {
+  const n = (v: number) => v.toLocaleString("sv-SE");
+  const subject = `${newCompanies(o.total)} i Prospex`;
+  const rows = o.sources
+    .map((s) => `<tr><td style="padding:9px 0;border-bottom:1px solid #E7E5DF;font-size:14px;"><a href="${escapeHtml(s.url)}" style="color:${INK};font-weight:600;">${escapeHtml(s.name)}</a></td><td align="right" style="padding:9px 0;border-bottom:1px solid #E7E5DF;font-size:14px;color:${s.found ? INK : MUTED};">${newCount(s.found)}</td></tr>`)
+    .join("");
+  const more = o.more > 0 ? `<p style="margin:12px 0 0;font-size:13px;color:${MUTED};">och ${n(o.more)} källor till.</p>` : "";
+  const html = shell(
+    subject,
+    `<h1 style="margin:0 0 8px;font-size:22px;letter-spacing:-0.02em;">God morgon, ${escapeHtml(o.name)}</h1>
+       <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:${BODY};">Vi har hittat ${newCompanies(o.total)} sedan förra rapporten. Det här har vi hämtat:</p>
+       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>${more}
+       <a href="${escapeHtml(o.url)}" style="display:inline-block;margin-top:22px;background:${INK};color:#fff;text-decoration:none;font-weight:600;font-size:14px;border-radius:999px;padding:13px 26px;">Öppna Prospex</a>`,
+    `Vi har ingen koppling till någon av dem som namnges. <a href="${escapeHtml(o.settingsUrl)}" style="color:${MUTED};">Stäng av rapporten i inställningarna</a>.`,
+  );
+  const text = `${subject}\n\nGod morgon, ${o.name}. Det här har vi hämtat sedan förra rapporten:\n\n${o.sources.map((s) => `- ${s.name}: ${newCount(s.found)}`).join("\n")}${o.more > 0 ? `\n- och ${n(o.more)} källor till` : ""}\n\nÖppna Prospex: ${o.url}\n\nStäng av rapporten: ${o.settingsUrl}`;
+  return { subject, html, text };
+}
+
 /** Till den som spanade: byråns lista är publicerad. */
 export function listReadyEmail(o: { name: string; list: string; domain: string; customers: number; url: string }): Email {
   const n = o.customers.toLocaleString("sv-SE");

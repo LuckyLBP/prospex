@@ -4,9 +4,11 @@ import Header from "@/components/dashboard/Header";
 import SupplierLogo from "@/components/ui/SupplierLogo";
 import SpaningWidget from "@/components/dashboard/SpaningWidget";
 import { requireMember } from "@/lib/auth";
+import { loadReport, REPORT_SOURCES, reportHours, reportSince, sourcePath } from "@/lib/daily-report";
 import { orgProfiles, sweepDeadProfiles } from "@/lib/profile/store";
 import { getStatsCached, getSuppliersCached } from "@/lib/cached";
 import { homeStats, myCallStats, upcomingEvents } from "@/lib/workflow";
+import { newCompanies, newCount } from "@/lib/email/templates";
 import { kindMeta } from "@/lib/status";
 import { formatDateTime } from "@/lib/time";
 
@@ -14,8 +16,9 @@ const sv = (n: number) => n.toLocaleString("sv-SE");
 
 export default async function StartPage() {
   const m = await requireMember();
-  const [me, week, events, cat, suppliers] = await Promise.all([
-    homeStats(m.org.id, m.user.id), myCallStats(m.org.id, m.user.id), upcomingEvents(m.user.id, 5), getStatsCached(), getSuppliersCached(),
+  const now = new Date();
+  const [report, me, week, events, cat, suppliers] = await Promise.all([
+    loadReport(m.org.id, reportSince(now, null), now), homeStats(m.org.id, m.user.id), myCallStats(m.org.id, m.user.id), upcomingEvents(m.user.id, 5), getStatsCached(), getSuppliersCached(),
   ]);
   // Spaning visas bara för bolag som en admin öppnat den för.
   const hasSpaning = m.profileAccess;
@@ -57,6 +60,26 @@ export default async function StartPage() {
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_380px]">
         <div className="flex flex-col gap-5">
+          <div className="rounded-3xl bg-white p-6">
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-[18px] font-semibold text-ink">Nytt i listorna</h2>
+              <p className="text-[13px] text-gray-500">{newCompanies(report.total)} {reportHours(now) === 24 ? "senaste dygnet" : "senaste tre dygnen"}</p>
+            </div>
+            {report.sources.length === 0 ? (
+              <p className="text-[14px] text-gray-500">Inget har hämtats under perioden.</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {report.sources.slice(0, REPORT_SOURCES).map((x) => (
+                  <li key={x.slug} className="flex items-center justify-between gap-3 text-[14px]">
+                    <Link href={sourcePath(x)} className="truncate font-medium text-ink hover:underline">{x.name}</Link>
+                    <span className={`shrink-0 ${x.found ? "font-semibold text-accent-text" : "text-gray-500"}`}>{newCount(x.found)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {report.sources.length > REPORT_SOURCES && <p className="mt-3 text-[13px] text-gray-500">och {sv(report.sources.length - REPORT_SOURCES)} källor till.</p>}
+          </div>
+
           <div className="rounded-3xl bg-white p-6">
             <h2 className="mb-5 text-[18px] font-semibold text-ink">Dina samtal, senaste veckan</h2>
             <div className="flex h-32 items-end gap-3">

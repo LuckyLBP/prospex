@@ -11,7 +11,7 @@ const back = (kind: "ok" | "error", text: string): never => redirect(`/app/insta
 
 export async function saveSettingsAction(f: FormData) {
   const m = await requireMember();
-  const prefs = parsePrefs({ order: f.get("order") as string | null, template: f.get("template") as string | null, callbackEmail: f.get("callback_email") as string | null });
+  const prefs = parsePrefs({ order: f.get("order") as string | null, template: f.get("template") as string | null, callbackEmail: f.get("callback_email") as string | null, dailyReport: f.get("daily_report") as string | null });
   await savePrefs(m.user.id, prefs);
   revalidatePath("/app/ring");
   return back("ok", "Inställningarna är sparade.");

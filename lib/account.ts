@@ -63,27 +63,30 @@ export interface Prefs {
   /** Mallen en ny lista i "Att ringa" börjar med. Ingen = allt att ringa. */
   template: QueueTemplate | null;
   callbackEmail: boolean;
+  /** Vardagsmorgonens rapport om vad som hämtats. */
+  dailyReport: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = { order: "slump", template: null, callbackEmail: false };
+export const DEFAULT_PREFS: Prefs = { order: "slump", template: null, callbackEmail: false, dailyReport: true };
 
 export async function getPrefs(userId: string): Promise<Prefs> {
-  const { rows } = await pool.query(`select queue_order, default_template, callback_email from member_prefs where user_id = $1`, [userId]);
+  const { rows } = await pool.query(`select queue_order, default_template, callback_email, daily_report from member_prefs where user_id = $1`, [userId]);
   const r = rows[0];
-  return r ? { order: r.queue_order as QueueOrder, template: (r.default_template as QueueTemplate | null) ?? null, callbackEmail: r.callback_email === true } : DEFAULT_PREFS;
+  return r ? { order: r.queue_order as QueueOrder, template: (r.default_template as QueueTemplate | null) ?? null, callbackEmail: r.callback_email === true, dailyReport: r.daily_report !== false } : DEFAULT_PREFS;
 }
 
 /** Tar emot värden från ett formulär och släpper bara igenom giltiga. Ren. */
-export function parsePrefs(f: { order?: string | null; template?: string | null; callbackEmail?: string | null }): Prefs {
+export function parsePrefs(f: { order?: string | null; template?: string | null; callbackEmail?: string | null; dailyReport?: string | null }): Prefs {
   const order = QUEUE_ORDERS.some((o) => o.value === f.order) ? (f.order as QueueOrder) : DEFAULT_PREFS.order;
   const template = f.template === "fresh" || f.template === "noanswer" ? f.template : null;
-  return { order, template, callbackEmail: f.callbackEmail === "on" || f.callbackEmail === "1" };
+  const checked = (v?: string | null) => v === "on" || v === "1";
+  return { order, template, callbackEmail: checked(f.callbackEmail), dailyReport: checked(f.dailyReport) };
 }
 
 export async function savePrefs(userId: string, p: Prefs): Promise<void> {
   await pool.query(
-    `insert into member_prefs (user_id, queue_order, default_template, callback_email) values ($1,$2,$3,$4)
-     on conflict (user_id) do update set queue_order = excluded.queue_order, default_template = excluded.default_template, callback_email = excluded.callback_email`,
-    [userId, p.order, p.template, p.callbackEmail],
+    `insert into member_prefs (user_id, queue_order, default_template, callback_email, daily_report) values ($1,$2,$3,$4,$5)
+     on conflict (user_id) do update set queue_order = excluded.queue_order, default_template = excluded.default_template, callback_email = excluded.callback_email, daily_report = excluded.daily_report`,
+    [userId, p.order, p.template, p.callbackEmail, p.dailyReport],
   );
 }

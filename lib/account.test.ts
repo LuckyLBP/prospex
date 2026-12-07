@@ -37,10 +37,10 @@ describe("makeAvatar", () => {
 
 describe("parsePrefs", () => {
   it("accepts valid values and checkbox states", () => {
-    expect(parsePrefs({ order: "ort", template: "noanswer", callbackEmail: "on" })).toEqual({ order: "ort", template: "noanswer", callbackEmail: true });
+    expect(parsePrefs({ order: "ort", template: "noanswer", callbackEmail: "on", dailyReport: "on" })).toEqual({ order: "ort", template: "noanswer", callbackEmail: true, dailyReport: true });
   });
   it("falls back to the defaults for anything else", () => {
-    expect(parsePrefs({ order: "hack", template: "x", callbackEmail: null })).toEqual({ order: "slump", template: null, callbackEmail: false });
-    expect(parsePrefs({})).toEqual({ order: "slump", template: null, callbackEmail: false });
+    expect(parsePrefs({ order: "hack", template: "x", callbackEmail: null })).toEqual({ order: "slump", template: null, callbackEmail: false, dailyReport: false });
+    expect(parsePrefs({})).toEqual({ order: "slump", template: null, callbackEmail: false, dailyReport: false });
   });
 });

@@ -57,12 +57,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </section>
 
           <section className={card}>
-            <h2 className={h2}>Påminnelser</h2>
+            <h2 className={h2}>Mejl</h2>
             <label className="mt-4 flex cursor-pointer items-start gap-3">
               <input type="checkbox" name="callback_email" defaultChecked={prefs.callbackEmail} className="mt-1 h-5 w-5 shrink-0 accent-accent" />
               <span>
                 <span className="block text-[14px] font-medium text-ink">Mejla mig dagens återringningar</span>
                 <span className="block text-[13px] text-gray-500">Ett mejl varje morgon runt klockan 07 med de återringningar du ska ringa den dagen. Inget mejl skickas när du inte har några.</span>
+              </span>
+            </label>
+            <label className="mt-4 flex cursor-pointer items-start gap-3">
+              <input type="checkbox" name="daily_report" defaultChecked={prefs.dailyReport} className="mt-1 h-5 w-5 shrink-0 accent-accent" />
+              <span>
+                <span className="block text-[14px] font-medium text-ink">Mejla mig dagsrapporten</span>
+                <span className="block text-[13px] text-gray-500">Ett mejl på vardagsmorgnar om vad vi hämtat och hur många nya företag det gav. Inget mejl skickas när inget är nytt.</span>
               </span>
             </label>
           </section>

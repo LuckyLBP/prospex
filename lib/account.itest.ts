@@ -20,10 +20,10 @@ describe("account", () => {
     expect(await setAvatarPath(U, null)).toBe("a2.webp");
   });
   it("has defaults for someone who never saved settings, then saves and updates them", async () => {
-    expect(await getPrefs(U)).toEqual({ order: "slump", template: null, callbackEmail: false });
-    await savePrefs(U, { order: "namn", template: "fresh", callbackEmail: true });
-    expect(await getPrefs(U)).toEqual({ order: "namn", template: "fresh", callbackEmail: true });
-    await savePrefs(U, { order: "nyast", template: null, callbackEmail: false });
-    expect(await getPrefs(U)).toEqual({ order: "nyast", template: null, callbackEmail: false });
+    expect(await getPrefs(U)).toEqual({ order: "slump", template: null, callbackEmail: false, dailyReport: true });
+    await savePrefs(U, { order: "namn", template: "fresh", callbackEmail: true, dailyReport: false });
+    expect(await getPrefs(U)).toEqual({ order: "namn", template: "fresh", callbackEmail: true, dailyReport: false });
+    await savePrefs(U, { order: "nyast", template: null, callbackEmail: false, dailyReport: true });
+    expect(await getPrefs(U)).toEqual({ order: "nyast", template: null, callbackEmail: false, dailyReport: true });
   });
 });
