@@ -1,4 +1,5 @@
 import { pool } from "../db";
+import { visibleTo } from "../agencies/visible";
 import { addDays, dateKey, startOfDayUtc } from "../time";
 import { queueSeed, type DialerScope } from "./scope";
 import { QUEUE_LIMIT } from "./constants";
@@ -41,10 +42,13 @@ export async function getQueueIds(orgId: string, userId: string, scope: DialerSc
 
   const filt: string[] = [];
   if (scope.sources.length > 0) {
-    filt.push(`exists (select 1 from company_signals cs join suppliers s on s.id = cs.supplier_id and s.published
+    filt.push(`exists (select 1 from company_signals cs join suppliers s on s.id = cs.supplier_id and ${visibleTo("$1")}
                        where cs.company_id = c.id and s.slug = any(${p(scope.sources)}::text[]))`);
   } else {
-    filt.push(`exists (select 1 from company_signals cs join suppliers s on s.id = cs.supplier_id and s.published where cs.company_id = c.id)`);
+    // Utan valda källor ringer "new" bara ur katalogen. Återkomster och Mina tar även med bolagets privata listor,
+    // annars försvinner en återkomst på ett företag man ringt därifrån.
+    const seen = scope.mode === "new" ? "s.published" : visibleTo("$1");
+    filt.push(`exists (select 1 from company_signals cs join suppliers s on s.id = cs.supplier_id and ${seen} where cs.company_id = c.id)`);
   }
   if (scope.city) filt.push(`${CITY} ilike ${p(`%${scope.city}%`)}`);
   if (scope.outdatedOnly) filt.push(`c.site_outdated`);

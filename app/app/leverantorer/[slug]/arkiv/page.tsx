@@ -4,12 +4,13 @@ import Header from "@/components/dashboard/Header";
 import ListView, { type ListSP } from "@/components/dashboard/ListView";
 import { requireMember } from "@/lib/auth";
 import { getSourceCached } from "@/lib/cached";
+import { getRequestedSource } from "@/lib/queries";
 import SupplierLogo from "@/components/ui/SupplierLogo";
 
 export default async function ArchivePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<ListSP> }) {
   const { slug } = await params;
   const m = await requireMember();
-  const supplier = await getSourceCached(slug);
+  const supplier = (await getSourceCached(slug)) ?? (await getRequestedSource(slug, m.org.id));
   if (!supplier) notFound();
   if (supplier.kind === "list") redirect(`/app/listor/${slug}/arkiv`);
   const name = supplier.name;

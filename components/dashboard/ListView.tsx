@@ -5,7 +5,7 @@ import SupplierFilter from "./SupplierFilter";
 import SupplierLogo from "@/components/ui/SupplierLogo";
 import { NewCompanyBadge } from "@/components/ui/NewBadge";
 import { getSourceCached, getSourcesCached } from "@/lib/cached";
-import { countCompanies, searchCompanies, type Filters } from "@/lib/queries";
+import { countCompanies, getRequestedSource, searchCompanies, type Filters } from "@/lib/queries";
 import { archiveAction } from "@/app/app/actions";
 import { OUTCOME_FILTER_OPTIONS, DEFAULT_OUTCOME_FILTER, effectiveOutcomeFilter, parseOutcomeFilter } from "@/lib/calls/outcome-filter";
 import { getAccess } from "@/lib/auth";
@@ -31,7 +31,7 @@ export default async function ListView({
   const [suppliers, count, source] = await Promise.all([
     fixedSupplier ? Promise.resolve([]) : getSourcesCached(),
     countCompanies(filters),
-    supplier ? getSourceCached(supplier) : Promise.resolve(null),
+    supplier ? getSourceCached(supplier).then((s) => s ?? getRequestedSource(supplier, orgId)) : Promise.resolve(null),
   ]);
   const pages = Math.max(1, Math.ceil(count / PAGE_SIZE));
   const page = Math.min(wanted, pages);

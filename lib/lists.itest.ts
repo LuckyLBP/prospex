@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "./db";
-import { countCompanies, getLists, getSource, getSources, getSuppliers, searchCompanies } from "./queries";
+import { countCompanies, getLists, getRequestedSource, getSource, getSources, getSuppliers, searchCompanies } from "./queries";
 import { getQueueIds } from "./dialer/queue";
 
 const ORG = "cccccccc-0000-0000-0000-000000000003";
@@ -63,6 +63,21 @@ describe("leverantörer och listor", () => {
     expect((await getSource("roi"))?.kind).toBe("supplier");
     expect(await getSource(UNPUB)).toBeNull();
     expect(await getSource("exempel")).toBeNull();
+  });
+
+  it("shows an unpublished agency list only to the org that asked for it", async () => {
+    const f = { supplier: UNPUB, orgId: ORG };
+    expect(await countCompanies(f)).toBe(0);
+    await pool.query(`update suppliers set method = 'agency' where slug = $1`, [UNPUB]);
+    await pool.query(`insert into list_requests (domain, supplier_id, org_id, requested_by) select 'zz-unpub-itest.se', id, $2, $3 from suppliers where slug = $1`, [UNPUB, ORG, U]);
+    expect((await getRequestedSource(UNPUB, ORG))?.private).toBe(true);
+    expect(await countCompanies(f)).toBe(1);
+    expect(await getQueueIds(ORG, U, { sources: [UNPUB], mode: "new" }, "namn", 20)).toHaveLength(0); // utan telefonnummer rings det inte
+    const other = "cccccccc-0000-0000-0000-000000000099";
+    expect(await getRequestedSource(UNPUB, other)).toBeNull();
+    expect(await countCompanies({ supplier: UNPUB, orgId: other })).toBe(0);
+    expect(await countCompanies({ orgId: ORG, q: "Opublicerat AB" })).toBe(0);
+    await pool.query(`delete from list_requests where org_id = $1`, [ORG]);
   });
 
   it("getSources lists suppliers first, then lists per category", async () => {

@@ -2,6 +2,7 @@ import { pool } from "./db";
 import { buildSearchNeedle } from "./records/search";
 import { RECENT_DAYS } from "./recent";
 import { outcomeCondition } from "./calls/outcome-filter";
+import { visibleTo } from "./agencies/visible";
 
 /** Katalogfilter. Med `orgId` läggs bolagets egen status (utfall, arkiv) på raderna. */
 export type Filters = {
@@ -101,17 +102,27 @@ export async function getLists(): Promise<ListCategory[]> {
   return [...map.values()];
 }
 
-export type Source = { slug: string; name: string; logo: string | null; kind: SourceKind; description: string | null; recent: number; category: { slug: string; name: string; icon: string | null; names_brand: boolean } | null };
+export type Source = { slug: string; name: string; logo: string | null; kind: SourceKind; description: string | null; recent: number; category: { slug: string; name: string; icon: string | null; names_brand: boolean } | null; private?: boolean };
 
 /** En publicerad källa (leverantör eller lista) med sin kategori. */
 export async function getSource(slug: string): Promise<Source | null> {
+  return findSource(slug, `s.published`);
+}
+
+/** En opublicerad byrålista som bolaget bett om i Spaning. Cachas aldrig: den är privat och ändras när sökningar går klart. */
+export async function getRequestedSource(slug: string, orgId: string): Promise<Source | null> {
+  const s = await findSource(slug, `not s.published and ${visibleTo("$3")}`, orgId);
+  return s ? { ...s, private: true } : null;
+}
+
+async function findSource(slug: string, condition: string, ...extra: string[]): Promise<Source | null> {
   const { rows } = await pool.query(
     `select s.slug, s.name, s.logo_path as logo, s.kind, s.description,
             (select count(*) from company_signals cs where cs.supplier_id = s.id and cs.first_seen_at > now() - make_interval(days => $2))::int as recent,
             k.slug as cat_slug, k.name as cat_name, k.icon as cat_icon, k.names_brand as cat_brand
      from suppliers s left join list_categories k on k.id = s.category_id
-     where s.slug = $1 and s.published`,
-    [slug, RECENT_DAYS],
+     where s.slug = $1 and ${condition}`,
+    [slug, RECENT_DAYS, ...extra],
   );
   const r = rows[0];
   if (!r) return null;
@@ -131,6 +142,19 @@ export async function getSources() {
     order by (s.kind = 'supplier') desc, k.sort nulls first, k.name nulls first, n desc, s.name
   `);
   return rows as { slug: string; name: string; logo: string | null; kind: SourceKind; category: string | null; icon: string | null; n: number }[];
+}
+
+/** Bolagets egna opublicerade byrålistor, i samma form som getSources, för ringlägets val. */
+export async function getRequestedSources(orgId: string): Promise<Awaited<ReturnType<typeof getSources>>> {
+  const { rows } = await pool.query(
+    `select s.slug, s.name, s.logo_path as logo, s.kind, null::text as category, null::text as icon,
+            (select count(*) from company_signals cs where cs.supplier_id = s.id)::int as n
+     from suppliers s
+     where not s.published and ${visibleTo("$1")} and exists (select 1 from company_signals cs where cs.supplier_id = s.id)
+     order by s.name`,
+    [orgId],
+  );
+  return rows;
 }
 
 function where(f: Filters) {
@@ -156,14 +180,17 @@ function where(f: Filters) {
 }
 
 function from(f: Filters, args: unknown[]) {
+  let org: string | null = null;
+  if (f.orgId) {
+    args.push(f.orgId);
+    org = `$${args.length}`;
+  }
+  // Bolagets privata listor syns bara när just den källan är vald, aldrig bland alla företag.
   let sql = `
     from company_signals cs
     join companies c on c.id = cs.company_id
-    join suppliers s on s.id = cs.supplier_id and s.published`;
-  if (f.orgId) {
-    args.push(f.orgId);
-    sql += ` left join contacts k on k.company_id = c.id and k.org_id = $${args.length}`;
-  }
+    join suppliers s on s.id = cs.supplier_id and ${org && f.supplier ? visibleTo(org) : "s.published"}`;
+  if (org) sql += ` left join contacts k on k.company_id = c.id and k.org_id = ${org}`;
   return sql;
 }
 

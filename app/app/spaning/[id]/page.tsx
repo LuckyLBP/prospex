@@ -27,7 +27,7 @@ export default async function TenantProfilePage({ params, searchParams }: { para
 
   const profile = row.profile as CompanyProfile | null;
   // Plattformar och byråer vars kunder är leads: har vi listan, söker vi efter den, eller kan vi börja söka.
-  const listState = row.status === "done" && row.domain ? await getListState(row.domain) : null;
+  const listState = row.status === "done" && row.domain ? await getListState(row.domain, m.org.id) : null;
   const active = row.status === "queued" || row.status === "running";
   const title = profile?.company.name ?? row.name ?? row.input;
   const people = profile?.contact.people ?? [];

@@ -1,4 +1,5 @@
 import { pool } from "../db";
+import { visibleTo } from "../agencies/visible";
 import { readSiteAudit, siteIssues } from "../enrich/audit";
 import { seoImprovements } from "../enrich/seo";
 import type { CallOutcome } from "../calls/outcomes";
@@ -44,7 +45,7 @@ export async function getCards(orgId: string, ids: string[]): Promise<DialerCard
             c.registry->'organisation' as org,
             c.registry->'organisation'->'address'->>'city' as city,
             coalesce((select json_agg(json_build_object('supplier', s.name, 'logo', s.logo_path, 'kind', s.kind, 'icon', k.icon, 'names_brand', coalesce(k.names_brand, s.kind = 'supplier'), 'source_url', cs.source_url) order by (s.kind = 'supplier') desc, s.name)
-                      from company_signals cs join suppliers s on s.id = cs.supplier_id and s.published left join list_categories k on k.id = s.category_id
+                      from company_signals cs join suppliers s on s.id = cs.supplier_id and ${visibleTo("$1")} left join list_categories k on k.id = s.category_id
                       where cs.company_id = c.id), '[]') as signals,
             (select row_to_json(k) from (
                select outcome, note, last_called_at, last_called_by_email, call_count, next_callback_at, callback_has_time, meeting_at,

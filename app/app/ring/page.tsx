@@ -12,6 +12,7 @@ import { CARD_BATCH_MAX } from "@/lib/dialer/card-types";
 import { QUEUE_LIMIT } from "@/lib/dialer/constants";
 import { parseOutdatedOnly, parseQueueMode, parseSources, parseTemplate, sameScope, type DialerScope } from "@/lib/dialer/scope";
 import { AHEAD, BEHIND } from "@/lib/dialer/window";
+import { getRequestedSources } from "@/lib/queries";
 
 type SP = { supplier?: string; city?: string; queue?: string; site?: string; c?: string; mall?: string; ny?: string };
 
@@ -29,9 +30,10 @@ export default async function RingPage({ searchParams }: { searchParams: Promise
   const wantsNew = sp.ny === "1";
 
   // Allt som inte beror på något annat hämtas samtidigt. Den sparade listan behövs bara i läget "new".
-  const [order, suppliers, stats, saved] = await Promise.all([
+  const [order, published, own, stats, saved] = await Promise.all([
     getQueueOrder(m.user.id),
     getSourcesCached(),
+    getRequestedSources(m.org.id),
     homeStats(m.org.id, m.user.id),
     asked.mode === "new" ? loadList(m.org.id, m.user.id) : Promise.resolve(null),
   ]);
@@ -87,7 +89,7 @@ export default async function RingPage({ searchParams }: { searchParams: Promise
         cards,
         scope,
         order,
-        suppliers: suppliers.map(({ slug, name, n, logo, kind, category, icon }) => ({ slug, name, n, logo, kind, category, icon })),
+        suppliers: [...own, ...published].map(({ slug, name, n, logo, kind, category, icon }) => ({ slug, name, n, logo, kind, category, icon })),
         stats: { callsToday: stats.calls_today },
         queueBuiltAt: builtAt,
         capped: ids.length >= QUEUE_LIMIT,

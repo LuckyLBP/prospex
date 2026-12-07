@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessRequestEmail, invitationEmail, listPublishedEmail, loginCodeEmail } from "./templates";
+import { accessRequestEmail, invitationEmail, listReadyEmail, loginCodeEmail } from "./templates";
 
 describe("loginCodeEmail", () => {
   it("shows the six digit code unbroken, first in the subject, and in html and text", () => {
@@ -43,8 +43,8 @@ describe("invitationEmail", () => {
   });
 });
 
-describe("listPublishedEmail", () => {
-  const m = listPublishedEmail({ name: "Sam", list: "A&B <Byrå>", domain: "byran.se", customers: 42, url: "https://prospex.se/app/leverantorer/byran" });
+describe("listReadyEmail", () => {
+  const m = listReadyEmail({ name: "Sam", list: "A&B <Byrå>", domain: "byran.se", customers: 42, url: "https://prospex.se/app/leverantorer/byran" });
   it("names the list, the count and links to it", () => {
     expect(m.subject).toContain("A&B <Byrå>");
     expect(m.text).toContain("42 företag");

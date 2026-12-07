@@ -6,7 +6,7 @@ import type { SourceState } from "./store";
 
 const NOW = Date.parse("2026-10-20T12:00:00Z");
 const input = (over: Partial<RequestInput> = {}): RequestInput => ({ domain: "leads.nu", name: "Leads Sverige AB | Ledande inom SEO", orgId: "org1", userId: "u1", profileId: "p1", ...over });
-const source = (over: Partial<SourceState> = {}): SourceState => ({ id: "s1", slug: "leads", name: "Leads", kind: "supplier", published: false, method: "agency", customers: 0, lastRun: null, ...over });
+const source = (over: Partial<SourceState> = {}): SourceState => ({ id: "s1", slug: "leads", name: "Leads", kind: "supplier", published: false, method: "agency", customers: 0, requested: false, lastRun: null, ...over });
 const run = (status: string, agoMs = 0) => ({ status, error: null, note: null, at: new Date(NOW - agoMs) });
 
 function deps(over: Partial<RequestDeps> = {}): RequestDeps {
@@ -30,7 +30,10 @@ describe("stateOf", () => {
     expect(stateOf(source({ published: true, customers: 40 }))).toEqual({ state: "have", slug: "leads", name: "Leads", customers: 40 });
     expect(stateOf(source({ lastRun: run("running") }))).toEqual({ state: "searching" });
     expect(stateOf(source({ lastRun: run("queued") }))).toEqual({ state: "searching" });
-    expect(stateOf(source({ customers: 2, lastRun: run("success") }))).toEqual({ state: "too-few", customers: 2 });
+    expect(stateOf(source({ lastRun: run("success") }))).toEqual({ state: "too-few" });
+    expect(stateOf(source({ customers: 2, requested: true, lastRun: run("success") }))).toEqual({ state: "mine", slug: "leads", name: "Leads", customers: 2 });
+    expect(stateOf(source({ customers: 2, requested: true, lastRun: run("error") }))).toMatchObject({ state: "mine" });
+    expect(stateOf(source({ customers: 2, lastRun: run("success") }))).toEqual({ state: "none" });
     expect(stateOf(source({ lastRun: run("error") }))).toEqual({ state: "failed" });
     expect(stateOf(source())).toEqual({ state: "none" });
   });
@@ -51,9 +54,9 @@ describe("displayName", () => {
 describe("getListState", () => {
   it("normalizes the domain and reads without starting anything", async () => {
     const find = vi.fn(async () => source({ published: true, customers: 9 }));
-    expect(await getListState("https://www.Leads.nu/", find)).toMatchObject({ state: "have" });
-    expect(find).toHaveBeenCalledWith("leads.nu");
-    expect(await getListState(null, find)).toEqual({ state: "none" });
+    expect(await getListState("https://www.Leads.nu/", "org1", find)).toMatchObject({ state: "have" });
+    expect(find).toHaveBeenCalledWith("leads.nu", "org1");
+    expect(await getListState(null, "org1", find)).toEqual({ state: "none" });
   });
 });
 
@@ -93,14 +96,20 @@ describe("requestCustomerList", () => {
     expect(d.create).not.toHaveBeenCalled();
     expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ orgId: "org2", supplierId: "s1" }));
   });
+  it("gives a new org the finished unpublished list without a new run, however old", async () => {
+    const d = deps({ find: vi.fn(async () => source({ customers: 3, lastRun: run("success", RETRY_AFTER_MS + 1000) })) });
+    expect(await requestCustomerList(input({ orgId: "org2" }), d)).toEqual({ state: "mine", slug: "leads", name: "Leads", customers: 3 });
+    expect(d.start).not.toHaveBeenCalled();
+    expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ orgId: "org2", supplierId: "s1" }));
+  });
   it("leaves a source an admin built another way alone", async () => {
     const d = deps({ find: vi.fn(async () => source({ method: "publicwww" })) });
     expect(await requestCustomerList(input(), d)).toEqual({ state: "later" });
     expect(d.start).not.toHaveBeenCalled();
   });
   it("does not rerun a fresh failure or thin result, but does after a day", async () => {
-    const fresh = deps({ find: vi.fn(async () => source({ customers: 2, lastRun: run("success", 1000) })) });
-    expect(await requestCustomerList(input(), fresh)).toEqual({ state: "too-few", customers: 2 });
+    const fresh = deps({ find: vi.fn(async () => source({ lastRun: run("success", 1000) })) });
+    expect(await requestCustomerList(input(), fresh)).toEqual({ state: "too-few" });
     expect(fresh.start).not.toHaveBeenCalled();
 
     const old = deps({ find: vi.fn(async () => source({ lastRun: run("error", RETRY_AFTER_MS + 1000) })) });
