@@ -9,8 +9,8 @@ import { pool } from "@/lib/db";
 export const SEARCH_PROVIDER = "brave";
 export const DEFAULT_SEARCH_LIMIT = 1000;
 export const SWC_PROVIDER = "searchwebcode";
-/** SearchWebCode kostar cirka 0,05 USD per sökning: 300 i månaden är cirka 15 USD. Höj med SEARCHWEBCODE_MONTHLY_LIMIT. */
-export const DEFAULT_SWC_LIMIT = 300;
+/** Planen "Research" (15 USD i månaden) ger 400 sökningar. Planens månad börjar den 7:e, räknaren här den 1:a. Ändra med SEARCHWEBCODE_MONTHLY_LIMIT. */
+export const DEFAULT_SWC_LIMIT = 400;
 
 export const PLACES_AUTOCOMPLETE_PROVIDER = "places-autocomplete";
 /** Autocomplete i en session som avslutas med ett gratis Place Details (bara id) kostar inget. Taket ligger under de 10 000 gratis anropen om faktureringen ändå skulle räkna dem. */

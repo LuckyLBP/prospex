@@ -103,7 +103,7 @@ export async function latestRuns(): Promise<Map<string, RunRow>> {
 /** Hur många gånger källan startats i dag (svensk tid) och hur många av dem som var PublicWWW. */
 export async function todaysRuns(): Promise<{ total: number; publicwww: number }> {
   const { rows } = await pool.query(
-    `select count(*)::int as total, count(*) filter (where s.method = 'publicwww')::int as publicwww
+    `select count(*)::int as total, count(*) filter (where s.method in ('publicwww','agency'))::int as publicwww
      from scrape_runs r join suppliers s on s.id = r.supplier_id
      where r.triggered_by is null and r.created_at >= (date_trunc('day', now() at time zone 'Europe/Stockholm') at time zone 'Europe/Stockholm')`,
   );
@@ -117,7 +117,9 @@ export async function todaysRuns(): Promise<{ total: number; publicwww: number }
 export async function lastCollectBySupplier(): Promise<Map<string, string>> {
   const { rows } = await pool.query(
     `select s.id as supplier_id, coalesce(
-       (select max(r.started_at) from scrape_runs r where r.supplier_id = s.id and r.started_at is not null and r.created_at > now() - interval '30 days'),
+       (select max(r.started_at) from scrape_runs r where r.supplier_id = s.id and r.started_at is not null and r.created_at > now() - interval '30 days'
+          -- Tomt saldo eller nått månadstak räknas inte som ett försök: källan står kvar först i kön tills det går igen.
+          and not (r.status = 'error' and coalesce(r.error, '') ~ '^SearchWebCode: (saldot|månadens tak)')),
        (select max(cs.last_seen_at) from company_signals cs where cs.supplier_id = s.id)
      ) as at from suppliers s`,
   );

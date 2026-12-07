@@ -7,7 +7,7 @@ import { triggerRun } from "@/lib/runs/start";
 import { RunStartError } from "@/lib/runs/errors";
 
 /**
- * Uppdateringen, anropad av Vercel Cron en gång om dagen (vercel.json). Startar de publicerade källor som
+ * Uppdateringen, anropad av Vercel Cron två gånger om dagen (vercel.json). Startar de publicerade källor som
  * står på tur (lib/runs/schedule.ts) och lämnar över var och en till samma arbetare som ett klick i admin.
  * Svarar när körningarna är STARTADE, inte klara.
  *

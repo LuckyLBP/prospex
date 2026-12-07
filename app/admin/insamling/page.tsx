@@ -6,7 +6,7 @@ import { EmptyState, Flash, StatusPill } from "@/components/admin/bits";
 import SupplierLogo from "@/components/ui/SupplierLogo";
 import { getCollectionRows, type CollectionRow } from "@/lib/admin-data";
 import { methodLabel } from "@/lib/runs/labels";
-import { MAX_PER_DAY, MAX_PUBLICWWW_PER_DAY } from "@/lib/runs/schedule";
+import { CRON_HOURS_UTC, MAX_PER_DAY, MAX_PUBLICWWW_PER_DAY } from "@/lib/runs/schedule";
 import { deriveStatus, getTriggerState, progressLabel, STATUS_LABELS } from "@/lib/runs/status";
 import { sweepStaleRuns, todaysRuns } from "@/lib/runs/store";
 import { formatRelative } from "@/lib/format";
@@ -60,12 +60,12 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
           { l: "Körs nu", v: running },
           { l: "Försenade", v: late },
           { l: "Senaste körning misslyckades", v: failed },
-          { l: `Schemalagda i dag, av ${MAX_PER_DAY} (källkodssökning ${today.publicwww} av ${MAX_PUBLICWWW_PER_DAY})`, v: today.total },
+          { l: `Schemalagda i dag, av ${MAX_PER_DAY * CRON_HOURS_UTC.length} (källkodssökning ${today.publicwww} av ${MAX_PUBLICWWW_PER_DAY * CRON_HOURS_UTC.length})`, v: today.total },
         ].map((k) => (
           <div key={k.l} className="rounded-3xl bg-white p-5"><p className="text-[28px] font-semibold leading-none text-ink">{k.v}</p><p className="mt-2 text-[13px] text-gray-500">{k.l}</p></div>
         ))}
       </div>
-      <p className="mb-4 text-[13px] text-gray-500">Varje källa hämtas var 7:e dag, Google Places var 30:e, klockan 04 svensk tid. Öppna en källa för inställningar och körhistorik.</p>
+      <p className="mb-4 text-[13px] text-gray-500">Varje källa hämtas var 7:e dag, Google Places var 30:e, med start två gånger om dagen. Öppna en källa för inställningar och körhistorik.</p>
       <DataTable columns={cols} rows={rows} rowKey={(s) => s.id} rowHref={(s) => `/admin/${s.kind === "list" ? "listor" : "leverantorer"}/${s.slug}`} empty={<EmptyState title="Inga publicerade källor med insamling" text="Välj en insamlingsmetod på en källas sida och publicera den." />} />
     </>
   );

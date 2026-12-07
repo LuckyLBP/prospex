@@ -87,7 +87,7 @@ describe("nextRefreshAt", () => {
 
   it("is the next cron run when the source is already due", () => {
     expect(nextRefreshAt(daysAgo(10), now).toISOString()).toBe("2026-09-16T04:00:00.000Z");
-    expect(nextRefreshAt(null, new Date("2026-09-16T05:00:00Z")).toISOString()).toBe("2026-09-17T04:00:00.000Z");
+    expect(nextRefreshAt(null, new Date("2026-09-16T05:00:00Z")).toISOString()).toBe("2026-09-16T12:00:00.000Z");
   });
 });
 

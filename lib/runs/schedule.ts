@@ -33,20 +33,20 @@ function dueAfterMs(method?: string): number {
 }
 
 /**
- * Så många körningar startar ett cronanrop som mest. Fyrtio källor i veckan
- * är knappt sex om dagen; tio ger utrymme att ta igen en missad dag.
+ * Så många körningar startar ett cronanrop som mest. Cronjobbet går två gånger
+ * om dagen, så det finns gott om utrymme att ta igen en missad körning.
  */
 export const MAX_PER_DAY = 10;
 
 /**
  * Så många av dem som får vara källkodssökningar (SearchWebCode). Tjänsten låser
  * nyckeln i tio minuter om den får för många anrop på kort tid, och varje sökning
- * kostar, så få startar per dag. Fyra om dagen är 28 i veckan.
+ * kostar, så få startar åt gången. Fyra per anrop, två anrop om dagen, är 56 i veckan.
  */
 export const MAX_PUBLICWWW_PER_DAY = 4;
 
-/** När cronjobbet går, i UTC (vercel.json: "0 4 * * *"). */
-const CRON_HOUR_UTC = 4;
+/** När cronjobbet går, i UTC (vercel.json: "0 4 * * *" och "0 12 * * *"). Taken ovan gäller per körning av det. */
+export const CRON_HOURS_UTC = [4, 12] as const;
 
 /**
  * Tolerans mot cronjobbets egen tidsspridning: Vercel startar ett dagligt jobb
@@ -106,9 +106,8 @@ export function pickDueProfiles(
 export function nextRefreshAt(lastCollectAt: string | null, now: Date = new Date(), method?: string): Date {
   const dueAt = lastCollectAt ? new Date(new Date(lastCollectAt).getTime() + dueAfterMs(method)) : now;
   const from = dueAt > now ? dueAt : now;
-  const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate(), CRON_HOUR_UTC));
-  if (next < from) next.setUTCDate(next.getUTCDate() + 1);
-  return next;
+  const at = (dayOffset: number, hour: number) => new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate() + dayOffset, hour));
+  return CRON_HOURS_UTC.map((h) => at(0, h)).find((t) => t >= from) ?? at(1, CRON_HOURS_UTC[0]);
 }
 
 /** En källa som inte hämtats på så här länge har fastnat -- schemat går inte. */
