@@ -86,6 +86,7 @@ import {
   DocumentTextBoldDuotoneIcon as ScrollTextDuo,
   EyeBoldDuotoneIcon as EyeDuo,
   PaletteRoundBoldDuotoneIcon as PaletteDuo,
+  MagnifierBoldDuotoneIcon as SearchDuo,
   UserRoundedLinearIcon as UserRound,
   SettingsLinearIcon as Settings,
   CameraAddLinearIcon as Camera,
@@ -180,6 +181,7 @@ export {
   ScrollTextDuo,
   EyeDuo,
   PaletteDuo,
+  SearchDuo,
 };
 
 export type IconProps = ComponentProps<typeof Phone>;
@@ -202,4 +204,5 @@ export const DUO_OF = new Map<unknown, typeof Phone>([
   [ScrollText, ScrollTextDuo],
   [Eye, EyeDuo],
   [Palette, PaletteDuo],
+  [Search, SearchDuo],
 ]);

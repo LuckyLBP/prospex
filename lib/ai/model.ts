@@ -63,6 +63,11 @@ export const DEFAULT_PEOPLE_MODEL = "claude-haiku-5-5";
 export const peopleModelId = (): string => process.env.PEOPLE_MODEL || DEFAULT_PEOPLE_MODEL;
 export const peopleModel = (): LanguageModel => anthropicProvider()(peopleModelId());
 
+/** Sökordshjälpen: korta förslag på söktexter ur modellens egen kunskap, så den billigaste modellen räcker. */
+export const DEFAULT_KEYWORD_MODEL = "claude-haiku-5-5";
+export const keywordModelId = (): string => process.env.KEYWORD_MODEL || DEFAULT_KEYWORD_MODEL;
+export const keywordModel = (): LanguageModel => anthropicProvider()(keywordModelId());
+
 export const agencyModel = (): LanguageModel => anthropicProvider()(agencyModelId());
 
 /**

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Logo, LogoMark } from "@/components/brand/Logo";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { DUO_OF, ArrowLeft, Building2, CalendarDays, ChevronsLeft, ChevronsRight, Contact, DatabaseZap, Eye, LayoutDashboard, LayoutGrid, LibraryBig, LogOut, Menu, Palette, PhoneCall, ScanSearch, ScrollText, Shapes, ShieldCheck, Tags, Users, X } from "@/components/brand/icons";
+import { DUO_OF, ArrowLeft, Building2, CalendarDays, ChevronsLeft, ChevronsRight, Contact, DatabaseZap, Eye, LayoutDashboard, LayoutGrid, LibraryBig, LogOut, Menu, Palette, PhoneCall, ScanSearch, ScrollText, Search, Shapes, ShieldCheck, Tags, Users, X } from "@/components/brand/icons";
 import { signOut } from "@/app/login/actions";
 
 const NAV = [
@@ -14,6 +14,7 @@ const NAV = [
   { href: "/app/kalender", label: "Kalender", icon: CalendarDays },
   { href: "/app/leverantorer", label: "Leverantörer", icon: Building2 },
   { href: "/app/listor", label: "Listor", icon: LibraryBig },
+  { href: "/app/sokord", label: "Sökordshjälpen", icon: Search },
 ];
 
 type NavItem = { href: string; label: string; icon: typeof LayoutGrid; badge?: number };
@@ -24,7 +25,7 @@ function adminGroups(c: { invites: number; late: number }): { title: string | nu
     { title: null, items: [{ href: "/admin", label: "Översikt", icon: LayoutDashboard }] },
     { title: "Kunder", items: [{ href: "/admin/bolag", label: "Bolag", icon: Building2 }, { href: "/admin/anvandare", label: "Användare", icon: Users, badge: c.invites }] },
     { title: "Katalog", items: [{ href: "/admin/leverantorer", label: "Leverantörer", icon: Shapes }, { href: "/admin/listor", label: "Listor", icon: LibraryBig }, { href: "/admin/kategorier", label: "Kategorier", icon: Tags }, { href: "/admin/foretagsprofil", label: "Spaning", icon: ScanSearch }] },
-    { title: "System", items: [{ href: "/admin/insamling", label: "Insamling", icon: DatabaseZap, badge: c.late }, { href: "/admin/logg", label: "Aktivitetslogg", icon: ScrollText }, { href: "/admin/atkomst", label: "Åtkomst", icon: Eye }, { href: "/admin/varumarke", label: "Varumärke", icon: Palette }] },
+    { title: "System", items: [{ href: "/admin/insamling", label: "Insamling", icon: DatabaseZap, badge: c.late }, { href: "/admin/logg", label: "Aktivitetslogg", icon: ScrollText }, { href: "/admin/atkomst", label: "Åtkomst", icon: Eye }, { href: "/admin/varumarke", label: "Varumärke", icon: Palette }, { href: "/admin/sokord", label: "Sökordshjälpen", icon: Search }] },
   ];
 }
 

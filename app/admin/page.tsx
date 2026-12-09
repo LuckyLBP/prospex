@@ -48,8 +48,8 @@ export default async function AdminHome() {
             <p className="flex items-center gap-2 text-[14px] text-gray-600"><Check size={16} className="text-emerald-600" />Allt ser bra ut.</p>
           ) : (
             <ul className="flex flex-col divide-y divide-gray-100">
-              {todo.map((t) => (
-                <li key={t.href}>
+              {todo.map((t, i) => (
+                <li key={`${i}-${t.href}`}>
                   <Link href={t.href} className="group flex items-center justify-between gap-3 py-3 text-[14px] text-gray-800 hover:text-ink">
                     <span><span className="mr-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-accent-tint px-1.5 text-[12px] font-semibold text-accent-text">{t.n}</span>{t.text(t.n).replace(/^\d+ /, "")}</span>
                     <ArrowRight size={15} className="text-gray-300 transition-transform group-hover:translate-x-0.5 group-hover:text-gray-500" />
