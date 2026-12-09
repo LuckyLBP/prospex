@@ -18,7 +18,7 @@ export type KeywordResult = z.infer<typeof KeywordOutput>;
 
 export const KEYWORD_INSTRUCTIONS = `Du hjälper en säljare i Sverige att hitta rätt söktexter att skriva i Google. Du får en tjänst (en bransch eller ett yrke) och ett område (en ort eller en region).
 Svara med tre listor, alla på svenska:
-1. foretag: 8 till 12 söktexter som hittar FÖRETAG i branschen i området, så att säljaren kan hitta dem att kontakta. Bredda över yrkena som ryms i tjänsten (Bygg: snickare, takläggare, plattsättare, byggfirma, totalentreprenör) och över vanliga ordval och stavningar. Några får använda Googles sökoperatorer när de gör träffarna bättre, till exempel citattecken runt en fras, minustecken för att slippa jobbannonser (-jobb -lediga) eller site:allabolag.se.
+1. foretag: 5 till 8 enkla söktexter som hittar FÖRETAG i branschen i området, så att säljaren kan hitta dem att kontakta. Varje söktext är bara ett ord för tjänsten följt av området, till exempel "bygg Borås", "byggfirma Borås" och "snickare Borås". Använd tjänstens eget ord först, sedan de vanligaste yrkesnamnen och synonymerna för den. Inga sökoperatorer (citattecken, minustecken, site:) och inga tilläggsord som kontakt, pris, offert eller jobb.
 2. kunder: 8 till 12 söktexter som PRIVATPERSONER OCH KUNDER skriver när de letar efter tjänsten i området, till exempel "badrumsrenovering Borås pris" eller "bygga altan Borås". Blanda breda och konkreta behov, och ta med frågor om pris och offert.
 3. narliggande_orter: upp till 8 närliggande orter och regionnamn som säljaren kan byta in i söktexterna.
 För varje söktext ger varfor en kort mening om vad den hittar eller varför den är bra, högst 15 ord.
@@ -41,7 +41,7 @@ const tidy = (items: { fras: string; varfor: string }[]) => {
     const key = fras.toLowerCase();
     if (!fras || seen.has(key)) continue;
     seen.add(key);
-    out.push({ fras, varfor: i.varfor.trim() });
+    out.push({ fras: fras.charAt(0).toUpperCase() + fras.slice(1), varfor: i.varfor.trim() });
   }
   return out;
 };
