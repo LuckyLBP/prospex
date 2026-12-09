@@ -46,6 +46,35 @@ function Group({ title, hint, items }: { title: string; hint: string; items: { f
   );
 }
 
+/** Visas medan förslagen tas fram: samma två kort som resultatet, så sidan inte hoppar när de kommer. */
+function ResultsSkeleton() {
+  const bars = [60, 44, 52, 38, 56, 48, 42];
+  return (
+    <div className="grid grid-cols-1 gap-5" aria-busy="true" aria-label="Tar fram förslag">
+      {[0, 1].map((c) => (
+        <section key={c} className={`${card} animate-pulse`}>
+          <div className="h-5 w-40 rounded-lg bg-gray-200/70" />
+          <div className="mt-2 h-3.5 w-72 max-w-full rounded-lg bg-gray-200/50" />
+          <ul className="mt-4 divide-y divide-gray-100">
+            {bars.map((w, i) => (
+              <li key={i} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-4 rounded-lg bg-gray-200/70" style={{ width: `${w}%` }} />
+                  <div className="h-3.5 rounded-lg bg-gray-200/50" style={{ width: `${w + 15}%` }} />
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <div className="h-9 w-9 rounded-full bg-gray-200/60" />
+                  <div className="h-9 w-[88px] rounded-full bg-gray-200/60" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export default function SokordForm() {
   const [state, action, pending] = useActionState<SokordState, FormData>(suggestKeywordsAction, null);
 
@@ -69,9 +98,11 @@ export default function SokordForm() {
         </div>
       </form>
 
+      {pending && <ResultsSkeleton />}
+
       <div aria-live="polite" className="contents">
-        {state && !state.ok && <p role="alert" className="rounded-2xl bg-rose-50 px-5 py-4 text-[14px] text-rose-700">{state.error}</p>}
-        {state?.ok && (
+        {!pending && state && !state.ok && <p role="alert" className="rounded-2xl bg-rose-50 px-5 py-4 text-[14px] text-rose-700">{state.error}</p>}
+        {!pending && state?.ok && (
           <>
             <Group title="Hitta företag" hint="Söktexter som visar företag i branschen att kontakta." items={state.data.foretag} />
             <Group title="Vad kunderna söker på" hint="Det som kunder skriver när de letar efter tjänsten. Bra när du ska prata om synlighet eller annonser." items={state.data.kunder} />
