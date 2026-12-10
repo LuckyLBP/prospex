@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { handleAccessRequest } from "@/lib/admin-ops";
 import { audit } from "@/lib/audit";
 import { pool } from "@/lib/db";
 import { OrgError, setPlatformAdmin, setUserActive } from "@/lib/orgs";
@@ -49,8 +50,8 @@ export async function handleRequestAction(f: FormData) {
   const a = await requireAdmin();
   const id = str(f, "id");
   if (!UUID.test(id)) return;
-  const { rows } = await pool.query(`update access_requests set handled_at = now() where id = $1 and handled_at is null returning email, company`, [id]);
-  if (rows[0]) await audit(a.user, "request.handle", "request", { id, name: rows[0].company, details: { email: rows[0].email } });
+  const handled = await handleAccessRequest(id);
+  if (handled) await audit(a.user, "request.handle", "request", { id, name: handled.company, details: { email: handled.email } });
   revalidatePath("/admin", "layout");
   redirect("/admin/anvandare?ok=Förfrågan%20markerad%20som%20hanterad.");
 }

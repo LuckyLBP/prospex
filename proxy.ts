@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext } from "@/lib/safe-next";
 
-// Uppdaterar sessionscookies och skyddar /app. /login, /auth och /cal är öppna.
+// Uppdaterar sessionscookies och skyddar /app, /admin och /oauth. /login, /auth och /cal är öppna.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -21,10 +22,12 @@ export async function proxy(request: NextRequest) {
   if (!data?.claims) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.search = "";
+    // En app som loggar in: efter inloggningen ska man tillbaka till samtycket.
+    const next = request.nextUrl.pathname.startsWith("/oauth/") ? safeNext(`${request.nextUrl.pathname}${request.nextUrl.search}`) : null;
+    url.search = next ? `?next=${encodeURIComponent(next)}` : "";
     return NextResponse.redirect(url);
   }
   return response;
 }
 
-export const config = { matcher: ["/app/:path*", "/admin/:path*"] };
+export const config = { matcher: ["/app/:path*", "/admin/:path*", "/oauth/:path*"] };

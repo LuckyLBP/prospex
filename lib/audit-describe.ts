@@ -62,6 +62,8 @@ export function describeAudit(row: Pick<AuditRow, "action" | "actor_email" | "en
     case "member.remove": return `${a} tog bort ${email} från ${org}`;
     case "request.handle": return `${a} markerade förfrågan från ${email} som hanterad`;
     case "invite.cancel": return `${a} avbröt inbjudan till ${email}`;
+    case "user.mcp_grant": return `${a} gav en app adminåtkomst (MCP)`;
+    case "user.mcp_deny": return `${a} nekade en app adminåtkomst (MCP)`;
     case "user.admin_grant": return `${a} gjorde ${email} till plattformsadmin`;
     case "user.admin_revoke": return `${a} tog bort adminrättigheterna från ${email}`;
     case "user.activate": return `${a} aktiverade användaren ${email}`;

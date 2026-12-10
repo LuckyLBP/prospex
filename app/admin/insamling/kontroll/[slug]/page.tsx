@@ -42,7 +42,7 @@ export default async function FingerprintPage({ params, searchParams }: { params
           {report.proposals.map((p) =>
             card(p, (
               <form action={applyQueryAction}>
-                <input type="hidden" name="supplier_id" value={source.id} /><input type="hidden" name="query" value={p.text} />
+                <input type="hidden" name="supplier_id" value={source.id} /><input type="hidden" name="query" value={p.text} /><input type="hidden" name="slug" value={slug} />
                 <button className="rounded-full border border-gray-300 px-4 py-2 text-[13px] font-medium text-gray-700 hover:border-gray-500 hover:text-ink">Använd den här</button>
               </form>
             )),

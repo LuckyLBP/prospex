@@ -8,6 +8,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { loginCodeEmail } from "@/lib/email/templates";
 import { sendEmail } from "@/lib/email/send";
 import { clientIp, takeAttempt } from "@/lib/ratelimit";
+import { safeNext } from "@/lib/safe-next";
 
 const EMAIL = /^\S+@\S+\.\S+$/;
 
@@ -26,11 +27,14 @@ async function isKnown(email: string): Promise<boolean> {
 /** Steg 1: skicka en sexsiffrig kod. Svarar likadant oavsett om adressen är känd (ingen kartläggning av konton). */
 export async function sendCode(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!EMAIL.test(email)) redirect("/login?error=email");
+  // Vart man ska efter inloggningen (samtyckessidan för en app). Följer med genom båda stegen.
+  const next = safeNext(formData.get("next"));
+  const keep = next ? `&next=${encodeURIComponent(next)}` : "";
+  if (!EMAIL.test(email)) redirect(`/login?error=email${keep}`);
 
   // Gränsen gäller alla adresser, kända eller inte, så svaret avslöjar inget om vilka konton som finns.
   const rate = await takeAttempt("send", email, await clientIp());
-  if (!rate.ok) redirect(`/login?email=${encodeURIComponent(email)}&error=rate-send&wait=${rate.retryAfterSec}`);
+  if (!rate.ok) redirect(`/login?email=${encodeURIComponent(email)}&error=rate-send&wait=${rate.retryAfterSec}${keep}`);
 
   if (await isKnown(email)) {
     const admin = adminClient();
@@ -57,29 +61,31 @@ export async function sendCode(formData: FormData) {
       if (error) redirect(`/login?error=${encodeURIComponent(error.message.slice(0, 120))}`);
     }
   }
-  redirect(`/login?email=${encodeURIComponent(email)}`);
+  redirect(`/login?email=${encodeURIComponent(email)}${keep}`);
 }
 
 /** Steg 2: verifiera koden och starta sessionen. */
 export async function verifyCode(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const token = String(formData.get("token") ?? "").replace(/\D/g, "");
+  const next = safeNext(formData.get("next"));
+  const keep = next ? `&next=${encodeURIComponent(next)}` : "";
   if (!EMAIL.test(email)) redirect("/login");
-  if (token.length !== 6) redirect(`/login?email=${encodeURIComponent(email)}&error=code`);
+  if (token.length !== 6) redirect(`/login?email=${encodeURIComponent(email)}&error=code${keep}`);
 
   const rate = await takeAttempt("verify", email, await clientIp());
-  if (!rate.ok) redirect(`/login?email=${encodeURIComponent(email)}&error=rate-verify&wait=${rate.retryAfterSec}`);
+  if (!rate.ok) redirect(`/login?email=${encodeURIComponent(email)}&error=rate-verify&wait=${rate.retryAfterSec}${keep}`);
 
   // Redan inloggad (till exempel en dubbel inskickning): gå vidare i stället för att förbruka koden en gång till.
-  if (await getUserOrNull()) redirect("/app");
+  if (await getUserOrNull()) redirect(next ?? "/app");
 
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
   if (error) {
     console.error(`verifyOtp misslyckades (${error.code ?? error.status}): ${error.message}`);
-    redirect(`/login?email=${encodeURIComponent(email)}&error=code`);
+    redirect(`/login?email=${encodeURIComponent(email)}&error=code${keep}`);
   }
-  redirect("/app");
+  redirect(next ?? "/app");
 }
 
 export async function signOut() {

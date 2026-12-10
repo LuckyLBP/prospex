@@ -131,7 +131,7 @@ export async function lastCollectBySupplier(): Promise<Map<string, string>> {
  * därefter signalen "den här källan ser företaget". Idempotent på (dedupe_key, källa). Returnerar
  * hur många signaler som är nya för källan.
  */
-export async function upsertItems(supplierId: string, runId: string, items: CollectedItem[], client?: PoolClient): Promise<{ inserted: number }> {
+export async function upsertItems(supplierId: string, runId: string | null, items: CollectedItem[], client?: PoolClient): Promise<{ inserted: number }> {
   if (items.length === 0) return { inserted: 0 };
   const payload = items.map((i) => ({
     dedupe_key: i.dedupeKey, domain: i.domain, company_name: i.companyName ?? null, phone: i.phone ?? null, email: i.email ?? null,
