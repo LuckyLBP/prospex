@@ -2,21 +2,23 @@ import { pool } from "./db";
 import { describeNextRefresh } from "./runs/schedule";
 import { listSources, type AdminSource } from "./lists-admin";
 import { lastCollectBySupplier, latestRuns, type RunRow } from "./runs/store";
+import { dryBySupplier, isDry, type Dry } from "./sources/dry";
 
 // Läsfrågor för adminportalens översikt, bolags- och användarsidor och insamlingsstatus.
 
-export type CollectionRow = AdminSource & { next: string; late: boolean; run: RunRow | null; lastCollect: string | null };
+export type CollectionRow = AdminSource & { next: string; late: boolean; run: RunRow | null; lastCollect: string | null; dry: Dry; isDry: boolean };
 
 /** Publicerade källor med senaste körning, när de hämtades senast och när nästa hämtning väntas. */
 export async function getCollectionRows(): Promise<CollectionRow[]> {
   const now = new Date();
-  const [sources, runs, last] = await Promise.all([listSources(), latestRuns(), lastCollectBySupplier()]);
+  const [sources, runs, last, dryRuns] = await Promise.all([listSources(), latestRuns(), lastCollectBySupplier(), dryBySupplier()]);
   return sources
     .filter((s) => s.published && s.method)
     .map((s) => {
       const lastCollect = last.get(s.id) ?? null;
       const d = describeNextRefresh(lastCollect, now, s.method ?? undefined);
-      return { ...s, next: d.label, late: d.late, run: runs.get(s.id) ?? null, lastCollect };
+      const dry = dryRuns.get(s.id) ?? { streak: 0, found: null };
+      return { ...s, next: d.label, late: d.late, run: runs.get(s.id) ?? null, lastCollect, dry, isDry: isDry(dry, s.method) };
     });
 }
 

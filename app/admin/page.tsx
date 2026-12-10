@@ -11,6 +11,7 @@ const sv = (n: number) => n.toLocaleString("sv-SE");
 export default async function AdminHome() {
   const [o, collection, log] = await Promise.all([getOverview(), getCollectionRows(), recentAudit(6)]);
   const late = collection.filter((c) => c.late).length;
+  const dry = collection.filter((c) => c.isDry).length;
 
   const todo = [
     { n: o.pending_invites, text: (n: number) => `${n} väntande ${n === 1 ? "inbjudan" : "inbjudningar"}`, href: "/admin/anvandare?status=inbjuden" },
@@ -19,6 +20,7 @@ export default async function AdminHome() {
     { n: o.open_list_requests, text: (n: number) => `${n} ${n === 1 ? "listönskemål väntar" : "listönskemål väntar"} på granskning`, href: "/admin/leverantorer?status=opublicerad" },
     { n: o.missing_logos, text: (n: number) => `${n} ${n === 1 ? "publicerad källa saknar" : "publicerade källor saknar"} logotyp`, href: "/admin/leverantorer?status=saknar-logotyp" },
     { n: late, text: (n: number) => `${n} ${n === 1 ? "källa är" : "källor är"} försenade i insamlingen`, href: "/admin/insamling" },
+    { n: dry, text: (n: number) => `${n} ${n === 1 ? "källa hittar" : "källor hittar"} inget nytt`, href: "/admin/insamling?filter=inget-nytt" },
   ].filter((t) => t.n > 0);
 
   const kpis = [
