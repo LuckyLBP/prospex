@@ -41,9 +41,9 @@ export const MAX_PER_DAY = 10;
 /**
  * Så många av dem som får vara källkodssökningar (SearchWebCode). Tjänsten låser
  * nyckeln i tio minuter om den får för många anrop på kort tid, och varje sökning
- * kostar, så få startar åt gången. Fyra per anrop, två anrop om dagen, är 56 i veckan.
+ * kostar, så få startar åt gången. Fem per anrop, två anrop om dagen, är 70 i veckan.
  */
-export const MAX_PUBLICWWW_PER_DAY = 4;
+export const MAX_PUBLICWWW_PER_DAY = 5;
 
 /** När cronjobbet går, i UTC (vercel.json: "0 4 * * *" och "0 12 * * *"). Taken ovan gäller per körning av det. */
 export const CRON_HOURS_UTC = [4, 12] as const;
