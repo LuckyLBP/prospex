@@ -6,7 +6,8 @@ import { getCards } from "@/lib/dialer/cards";
 import { countCompanies, getRequestedSources, getSources, searchCompanies, type CompanyRow } from "@/lib/queries";
 import { dueCallbacks, homeStats, listContacts, teamStats, upcomingEvents } from "@/lib/workflow";
 import { ToolError } from "../tool";
-import { memberTool, throttle } from "./shared";
+import { AGENT_COMPANIES_PER_DAY, QUOTA_MESSAGE, releaseToAgent } from "./quota";
+import { findCompany, memberTool, quotaWho, throttle, withinQuota } from "./shared";
 
 const PAGE_SIZE = 100;
 const OUTCOME_VALUES = OUTCOMES.map((o) => o.value) as [CallOutcome, ...CallOutcome[]];
@@ -34,7 +35,9 @@ export function registerRead(server: McpServer): void {
         loadReport(m.orgId, new Date(now.getTime() - 24 * 3600_000), now),
         searchCompanies({ orgId: m.orgId, recentOnly: true, phoneOnly: true, outcome: "ej-ringd" }, 20),
       ]);
-      return { bolag: m.orgName, siffror: stats, aterringningar: callbacks, kommande: events, nytt_senaste_dygnet: report, nya_att_ringa: unique(fresh).slice(0, 10).map(row) };
+      const candidates = unique(fresh).slice(0, 10);
+      const allowed = await releaseToAgent(quotaWho(m), candidates.map((c) => c.id));
+      return { bolag: m.orgName, siffror: stats, aterringningar: callbacks, kommande: events, nytt_senaste_dygnet: report, nya_att_ringa: candidates.filter((c) => allowed.has(c.id)).map(row) };
     },
   });
 
@@ -53,7 +56,7 @@ export function registerRead(server: McpServer): void {
   memberTool(server, {
     name: "search_companies",
     kind: "read",
-    description: "Söker företag på namn, ort, källa, status eller gammal webbplats, 100 per sida med telefon och e-post. Bläddra med page för att få hela listan. Allt annat hämtas med get_company.",
+    description: `Söker företag på namn, ort, källa, status eller gammal webbplats, 100 per sida med telefon och e-post. Bläddra med page genom listan. Högst ${AGENT_COMPANIES_PER_DAY} olika företag per dag. Allt annat hämtas med get_company.`,
     input: {
       query: z.string().max(100).optional().describe("Namn, domän, telefon eller org.nr"),
       city: z.string().max(60).optional(),
@@ -68,7 +71,10 @@ export function registerRead(server: McpServer): void {
       const filters = { orgId: m.orgId, q: a.query?.trim(), city: a.city?.trim(), supplier: a.source, outcome: a.status, recentOnly: a.only_new, outdatedOnly: a.outdated_website };
       const page = a.page ?? 1;
       const [total, rows] = await Promise.all([countCompanies(filters), searchCompanies(filters, PAGE_SIZE, (page - 1) * PAGE_SIZE)]);
-      return { traffar: total, sida: page, fler_sidor: total > page * PAGE_SIZE, foretag: unique(rows).map(row) };
+      const found = unique(rows);
+      const shown = await withinQuota(m, found);
+      const cut = shown.length < found.length;
+      return { traffar: total, sida: page, fler_sidor: !cut && total > page * PAGE_SIZE, foretag: shown.map(row), ...(cut ? { gransen: QUOTA_MESSAGE } : {}) };
     },
   });
 
@@ -79,6 +85,7 @@ export function registerRead(server: McpServer): void {
     input: { company_id: id },
     async run(a, m) {
       await throttle(m, "list");
+      await withinQuota(m, [{ id: (await findCompany(a.company_id)).id }]);
       const [card] = await getCards(m.orgId, [a.company_id]);
       if (!card) throw new ToolError("Företaget finns inte.");
       const { signals, profile, canScan, ...rest } = card;
