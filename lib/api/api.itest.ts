@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "../db";
-import { getCompany, listBlocked, listLeads } from "./data";
+import { getCompany, listBlocked, listLeads, listSources } from "./data";
 import { authenticate, createApiKey, revokeApiKey, type ApiKey } from "./keys";
 import { recordOutcome } from "./outcomes";
 
 const ORG = "cccccccc-0000-0000-0000-000000000034";
 const SLUG = "zz-api-itest";
-// Påhittade nummer i en opublicerad källa som bara testbolaget får se.
+// Påhittade nummer i en opublicerad källa: en API-nyckel når den ändå.
 const companies = [
   { key: "zz-api-ab.se", orgnr: "559900-0001", phone: "+46700000001", form: "AB", blocked: false },
   { key: "zz-api-reklam.se", orgnr: "559900-0019", phone: "+46700000002", form: "AB", blocked: true },
@@ -24,9 +24,7 @@ async function clean() {
 beforeAll(async () => {
   await clean();
   await pool.query(`insert into organizations (id, name, slug) values ($1, 'IT API', 'it-api')`, [ORG]);
-  const source = (await pool.query(`insert into suppliers (id, slug, name, kind, published, method) values (gen_random_uuid(), $1, 'API-testkälla', 'supplier', false, 'agency') returning id`, [SLUG])).rows[0].id;
-  const user = (await pool.query(`select user_id from profiles limit 1`)).rows[0].user_id;
-  await pool.query(`insert into list_requests (domain, supplier_id, org_id, requested_by) values ($1,$2,$3,$4)`, ["zz-api-itest.se", source, ORG, user]);
+  const source = (await pool.query(`insert into suppliers (id, slug, name, kind, published) values (gen_random_uuid(), $1, 'API-testkälla', 'supplier', false) returning id`, [SLUG])).rows[0].id;
   for (const c of companies) {
     const registry = { version: 1, organisation: { legalForm: { code: c.form, label: c.form }, advertisingBlocked: c.blocked, active: true, proceedings: [] } };
     const id = (await pool.query(`insert into companies (dedupe_key, name, orgnr, phone, registry) values ($1,$1,$2,$3,$4) returning id`, [c.key, c.orgnr, c.phone, JSON.stringify(registry)])).rows[0].id;
@@ -53,7 +51,8 @@ describe("API", () => {
 
   it("hands out only companies it may call", async () => {
     expect((await leads()).map((l) => l.orgnr)).toEqual(["559900-0001"]);
-    expect(await getCompany(ORG, "5599000001")).toMatchObject({ companyType: "AB", profile: null });
+    expect(await getCompany(ORG, "5599000001")).toMatchObject({ companyType: "AB", profile: null, sources: ["API-testkälla"] });
+    expect((await listSources()).map((s) => s.slug)).toContain(SLUG);
     expect(await getCompany(ORG, "5599000019")).toBeNull();
   });
 

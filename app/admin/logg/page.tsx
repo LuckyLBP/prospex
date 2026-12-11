@@ -8,6 +8,7 @@ import { AUDIT_GROUPS, describeAudit, type AuditRow } from "@/lib/audit-describe
 import { formatDateTime } from "@/lib/format";
 
 const HREF: Record<string, (r: AuditRow) => string | null> = {
+  apikey: () => "/admin/api-nycklar",
   org: (r) => (r.entity_id ? `/admin/bolag/${r.entity_id}` : null),
   invite: (r) => (r.entity_id ? `/admin/bolag/${r.entity_id}` : null),
   user: (r) => (r.entity_id ? `/admin/anvandare/${r.entity_id}` : null),

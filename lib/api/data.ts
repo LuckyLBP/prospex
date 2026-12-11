@@ -1,5 +1,4 @@
 import { pool } from "../db";
-import { visibleTo } from "../agencies/visible";
 import { cardProfile, type ProfileRowForCard } from "../dialer/card-profile";
 import { getCards } from "../dialer/cards";
 import { personKey } from "../profile/people";
@@ -11,25 +10,19 @@ export const QUIET_DAYS = 30;
 const ORG = `c.registry->'organisation'`;
 const CITY = `${ORG}->'address'->>'city'`;
 
-export async function listSources(orgId: string) {
+// En API-nyckel skapas bara av en plattformsadmin och når hela katalogen, även opublicerade källor. Lagreglerna gäller
+// ändå (rules.ts), och bolagets egna spärrar och påbörjade kontakter.
+
+export async function listSources() {
   const { rows } = await pool.query(
     `select s.slug, s.name, s.kind, count(c.id)::int as companies
        from suppliers s
        join company_signals cs on cs.supplier_id = s.id
        join companies c on c.id = cs.company_id and c.phone is not null and ${ORG}->'legalForm'->>'code' in ('AB','HB','KB')
-      where ${visibleTo("$1")}
       group by s.id order by s.name`,
-    [orgId],
   );
   return rows as { slug: string; name: string; kind: string; companies: number }[];
 }
-
-/** Källans eller katalogens företag som bolaget kan få se, villkor på aliaset `c`. */
-const inVisibleSource = (sources: string | null) =>
-  sources
-    ? `exists (select 1 from company_signals cs join suppliers s on s.id = cs.supplier_id and ${visibleTo("$1")}
-               where cs.company_id = c.id and s.slug = any(${sources}::text[]))`
-    : `exists (select 1 from company_signals cs join suppliers s on s.id = cs.supplier_id and s.published where cs.company_id = c.id)`;
 
 async function profileAccess(orgId: string): Promise<boolean> {
   return (await pool.query(`select profile_access from organizations where id = $1`, [orgId])).rows[0]?.profile_access === true;
@@ -79,6 +72,7 @@ export type Lead = {
   city: string | null;
   contact: ReturnType<typeof decisionMaker>;
   talkingPoints: string[];
+  /** "prospex:<källa>", eller "prospex" för ett företag utan källa. */
   source: string;
 };
 
@@ -90,7 +84,9 @@ export async function listLeads(orgId: string, opts: { sources: string[]; city: 
   const args: unknown[] = [orgId, QUIET_DAYS];
   const p = (v: unknown) => { args.push(v); return `$${args.length}`; };
   const sourceParam = opts.sources.length ? p(opts.sources) : null;
-  const filters = [inVisibleSource(sourceParam)];
+  const filters: string[] = [];
+  if (sourceParam) filters.push(`exists (select 1 from company_signals cs join suppliers s on s.id = cs.supplier_id
+                                      where cs.company_id = c.id and s.slug = any(${sourceParam}::text[]))`);
   if (opts.city) filters.push(`${CITY} ilike ${p(`%${opts.city}%`)}`);
   const after = opts.cursor ? `where id > ${p(opts.cursor)}::uuid` : "";
 
@@ -107,7 +103,7 @@ export async function listLeads(orgId: string, opts: { sources: string[]; city: 
      ),
      one_per_phone as (
        select distinct on (c.phone) c.id, c.orgnr, c.name, c.phone, c.email, c.website, ${CITY} as city, ${ORG} as org,
-              (select s.slug from company_signals cs join suppliers s on s.id = cs.supplier_id and ${visibleTo("$1")}
+              (select s.slug from company_signals cs join suppliers s on s.id = cs.supplier_id
                 where cs.company_id = c.id ${sourceParam ? `and s.slug = any(${sourceParam}::text[])` : ""} order by s.slug limit 1) as source
          from companies c
         where c.phone is not null and c.orgnr ~ '^[59][0-9][2-9]' and c.name is not null
@@ -117,7 +113,7 @@ export async function listLeads(orgId: string, opts: { sources: string[]; city: 
           and ${ORG}->>'deregisteredAt' is null
           and coalesce(jsonb_array_length(case when jsonb_typeof(${ORG}->'proceedings') = 'array' then ${ORG}->'proceedings' end), 0) = 0
           and c.phone not in (select phone from handled)
-          and ${filters.join(" and ")}
+          ${filters.map((f) => `and ${f}`).join(" ")}
         order by c.phone, c.id
      )
      select * from one_per_phone ${after} order by id limit ${Math.floor(opts.limit) + 1}`,
@@ -132,7 +128,7 @@ export async function listLeads(orgId: string, opts: { sources: string[]; city: 
     const profile = extra.get(r.id);
     return [{
       id: r.id, orgnr: r.orgnr, name: r.name, companyType, phone: r.phone, email: r.email, website: r.website, city: r.city,
-      contact: decisionMaker(profile?.people ?? []), talkingPoints: profile?.talkingPoints ?? [], source: `prospex:${r.source}`,
+      contact: decisionMaker(profile?.people ?? []), talkingPoints: profile?.talkingPoints ?? [], source: r.source ? `prospex:${r.source}` : "prospex",
     }];
   });
   return { leads, nextCursor: rows.length > opts.limit ? (page[page.length - 1].id as string) : null };
@@ -143,9 +139,11 @@ export async function getCompany(orgId: string, orgnrInput: string) {
   const orgnr = formatOrgnr(orgnrInput);
   if (!orgnr) return null;
   const { rows } = await pool.query(
-    `select c.id, c.orgnr, ${ORG} as org from companies c where c.orgnr = $2 and ${inVisibleSource(null).replace("and s.published", `and ${visibleTo("$1")}`)}
-      order by (c.phone is null), c.id`,
-    [orgId, orgnr],
+    `select c.id, c.orgnr, ${ORG} as org,
+            coalesce((select array_agg(s.name order by s.name) from company_signals cs join suppliers s on s.id = cs.supplier_id
+                       where cs.company_id = c.id), '{}') as sources
+       from companies c where c.orgnr = $1 order by (c.phone is null), c.id`,
+    [orgnr],
   );
   const row = rows.find((r) => callableForm(r.orgnr, r.org));
   if (!row) return null;
@@ -157,7 +155,7 @@ export async function getCompany(orgId: string, orgnrInput: string) {
     website: card.website, city: card.city,
     registry: card.registry,
     website_findings: { facts: card.site.facts, issues: card.site.issues, seo: card.site.seo },
-    sources: card.signals.map((s) => s.supplier),
+    sources: row.sources as string[],
     lastOutcome: card.contact?.outcome ?? null,
     profile: profile
       ? {

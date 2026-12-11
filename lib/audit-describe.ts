@@ -14,7 +14,7 @@ export type AuditRow = {
 export type AuditGroup = "bolag" | "anvandare" | "katalog";
 
 export const AUDIT_GROUPS: { value: AuditGroup; label: string; prefixes: string[] }[] = [
-  { value: "bolag", label: "Bolag och medlemmar", prefixes: ["org.", "member.", "invite.", "request."] },
+  { value: "bolag", label: "Bolag och medlemmar", prefixes: ["org.", "member.", "invite.", "request.", "apikey."] },
   { value: "anvandare", label: "Användare", prefixes: ["user."] },
   { value: "katalog", label: "Katalog och insamling", prefixes: ["source.", "category.", "run.", "profile."] },
 ];
@@ -85,6 +85,8 @@ export function describeAudit(row: Pick<AuditRow, "action" | "actor_email" | "en
     case "org.profile_access_off": return `${a} stängde Spaning för bolaget ${name}`;
     case "org.list_access_on": return `${a} öppnade fullständig bläddring i listorna för bolaget ${name}`;
     case "org.list_access_off": return `${a} stängde fullständig bläddring i listorna för bolaget ${name}`;
+    case "apikey.create": return `${a} skapade API-nyckeln ${name} för ${org}`;
+    case "apikey.revoke": return `${a} återkallade API-nyckeln ${name}`;
     case "profile.create": return `${a} gjorde en spaning på ${name}`;
     case "profile.refresh": return `${a} uppdaterade spaningen på ${name}`;
     case "category.create": return `${a} skapade kategorin ${name}`;

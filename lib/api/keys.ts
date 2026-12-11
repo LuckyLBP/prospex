@@ -15,9 +15,22 @@ export async function createApiKey(orgId: string, name: string): Promise<{ id: s
   return { id: rows[0].id as string, key };
 }
 
-export async function revokeApiKey(id: string): Promise<boolean> {
-  const r = await pool.query(`update api_keys set revoked_at = now() where id = $1 and revoked_at is null`, [id]);
-  return r.rowCount === 1;
+/** Nyckelns namn om den återkallades nu, annars null. */
+export async function revokeApiKey(id: string): Promise<string | null> {
+  const { rows } = await pool.query(`update api_keys set revoked_at = now() where id = $1 and revoked_at is null returning name`, [id]);
+  return (rows[0]?.name as string | undefined) ?? null;
+}
+
+export type ApiKeyRow = {
+  id: string; name: string; org_name: string; key_prefix: string; created_at: Date; last_used_at: Date | null; revoked_at: Date | null;
+};
+
+export async function listApiKeys(): Promise<ApiKeyRow[]> {
+  const { rows } = await pool.query(
+    `select k.id, k.name, o.name as org_name, k.key_prefix, k.created_at, k.last_used_at, k.revoked_at
+       from api_keys k join organizations o on o.id = k.org_id order by (k.revoked_at is not null), k.created_at desc`,
+  );
+  return rows as ApiKeyRow[];
 }
 
 /** Null om nyckeln saknas, är fel, återkallad eller bolaget är avstängt. */
