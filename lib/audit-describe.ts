@@ -62,8 +62,8 @@ export function describeAudit(row: Pick<AuditRow, "action" | "actor_email" | "en
     case "member.remove": return `${a} tog bort ${email} från ${org}`;
     case "request.handle": return `${a} markerade förfrågan från ${email} som hanterad`;
     case "invite.cancel": return `${a} avbröt inbjudan till ${email}`;
-    case "user.mcp_grant": return `${a} gav en app adminåtkomst (MCP)`;
-    case "user.mcp_deny": return `${a} nekade en app adminåtkomst (MCP)`;
+    case "user.mcp_grant": return `${a} gav en app ${d.scope === "member" ? "åtkomst till sitt konto" : "adminåtkomst"} (MCP)`;
+    case "user.mcp_deny": return `${a} nekade en app ${d.scope === "member" ? "åtkomst" : "adminåtkomst"} (MCP)`;
     case "user.admin_grant": return `${a} gjorde ${email} till plattformsadmin`;
     case "user.admin_revoke": return `${a} tog bort adminrättigheterna från ${email}`;
     case "user.activate": return `${a} aktiverade användaren ${email}`;
@@ -83,6 +83,8 @@ export function describeAudit(row: Pick<AuditRow, "action" | "actor_email" | "en
     case "run.requeue": return `${a} lät ${kindWord(d.kind)} ${name} läsa om misslyckade webbplatser${typeof d.count === "number" ? ` (${d.count})` : ""}`;
     case "org.profile_access_on": return `${a} öppnade Spaning för bolaget ${name}`;
     case "org.profile_access_off": return `${a} stängde Spaning för bolaget ${name}`;
+    case "org.agent_access_on": return `${a} öppnade AI-assistenter för bolaget ${name}`;
+    case "org.agent_access_off": return `${a} stängde AI-assistenter för bolaget ${name}`;
     case "org.list_access_on": return `${a} öppnade fullständig bläddring i listorna för bolaget ${name}`;
     case "org.list_access_off": return `${a} stängde fullständig bläddring i listorna för bolaget ${name}`;
     case "apikey.create": return `${a} skapade API-nyckeln ${name} för ${org}`;

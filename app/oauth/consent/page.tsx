@@ -24,7 +24,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
 
   const access = await getAccessOrNull();
   if (!access) redirect(`/login?next=${encodeURIComponent(next)}`);
-  if (!access.isAdmin) return <Message title="Bara för administratörer" text="Ditt konto får inte ansluta appar till Prospex." />;
+  if (!access.isAdmin && !access.agentAccess) return <Message title="Inte öppnat än" text="Ert bolag har inte fått tillgång till att ansluta AI-appar. Hör av dig till oss så öppnar vi det." />;
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(sp.authorization_id!);
@@ -34,8 +34,12 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
 
   return (
     <Shell>
-      <h1 className="text-[22px] font-semibold text-ink">Ge {data.client.name || "en app"} adminåtkomst?</h1>
-      <p className="mt-3 text-[14px] text-gray-600">Appen kan göra allt du kan göra i admin, som {access.user.email}: läsa alla bolag och användare, ändra källor, bjuda in och ta bort.</p>
+      <h1 className="text-[22px] font-semibold text-ink">{access.isAdmin ? `Ge ${data.client.name || "en app"} adminåtkomst?` : `Ge ${data.client.name || "en app"} åtkomst till ditt Prospex?`}</h1>
+      <p className="mt-3 text-[14px] text-gray-600">
+        {access.isAdmin
+          ? `Appen kan göra allt du kan göra i admin, som ${access.user.email}: läsa alla bolag och användare, ändra källor, bjuda in och ta bort.`
+          : `Appen kan som ${access.user.email} läsa det du ser för ${access.org?.name} och logga samtal, återkomster och anteckningar. Den kan inte ändra listor eller teamet. Det den hämtar skickas till AI-tjänsten bakom appen.`}
+      </p>
       <p className="mt-3 text-[13px] text-gray-500">Svaret skickas till:</p>
       <p className="mt-1 break-all rounded-xl bg-white px-4 py-3 font-mono text-[12px] text-ink">{data.redirect_uri}</p>
       <p className="mt-3 text-[13px] text-amber-900">Godkänn bara om du själv startade anslutningen just nu.</p>

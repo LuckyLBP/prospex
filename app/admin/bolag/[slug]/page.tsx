@@ -9,7 +9,7 @@ import FormSelect from "@/components/ui/FormSelect";
 import { getOrganizationBySlug } from "@/lib/admin-data";
 import { listInvites, listMembers } from "@/lib/orgs";
 import { formatDate, formatDateTime } from "@/lib/time";
-import { cancelInviteAction, inviteMemberAction, removeMemberAction, roleAction, toggleListAccessAction, toggleOrgAction, toggleProfileAccessAction } from "../actions";
+import { cancelInviteAction, inviteMemberAction, removeMemberAction, roleAction, toggleAgentAccessAction, toggleListAccessAction, toggleOrgAction, toggleProfileAccessAction } from "../actions";
 
 const ROLES = [{ value: "member", label: "Medlem" }, { value: "owner", label: "Ägare" }];
 
@@ -89,6 +89,14 @@ export default async function OrgDetailPage({ params, searchParams }: { params: 
             <input type="hidden" name="org_id" value={org.id} /><input type="hidden" name="on" value={org.list_access ? "0" : "1"} />
             <StatusPill tone={org.list_access ? "green" : "gray"}>{org.list_access ? "Öppen" : "Stängd"}</StatusPill>
             {org.list_access ? <ConfirmButton label="Stäng" confirmLabel="Ja, stäng" message="Stänga bläddring i alla leads för bolaget?" /> : <button className={btnPrimary}>Öppna för bolaget</button>}
+          </form>
+        </FormSection>
+
+        <FormSection title="AI-assistenter" description="Låter bolagets medlemmar ansluta Claude eller en annan AI-app. Den kan läsa det de själva ser och logga samtal, återkomster och anteckningar. Den kan inte ändra listor, källor eller teamet.">
+          <form action={toggleAgentAccessAction} className="flex items-center gap-3">
+            <input type="hidden" name="org_id" value={org.id} /><input type="hidden" name="on" value={org.agent_access ? "0" : "1"} />
+            <StatusPill tone={org.agent_access ? "green" : "gray"}>{org.agent_access ? "Öppen" : "Stängd"}</StatusPill>
+            {org.agent_access ? <ConfirmButton label="Stäng" confirmLabel="Ja, stäng" message="Koppla bort bolagets AI-assistenter?" /> : <button className={btnPrimary}>Öppna för bolaget</button>}
           </form>
         </FormSection>
 

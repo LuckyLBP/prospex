@@ -7,7 +7,7 @@ import { pool } from "./db";
 export type Role = "owner" | "member";
 export type User = { id: string; email: string; name: string; avatarPath?: string | null };
 export type Org = { id: string; name: string; slug: string };
-export type Access = { user: User; org: Org | null; role: Role | null; isAdmin: boolean; profileAccess: boolean; listAccess: boolean };
+export type Access = { user: User; org: Org | null; role: Role | null; isAdmin: boolean; profileAccess: boolean; listAccess: boolean; agentAccess: boolean };
 
 /** Plattformsadmins som bootstrap-listas i miljön (komma-separerade e-postadresser). */
 export const adminEmails = () =>
@@ -20,6 +20,8 @@ export const getUserOrNull = cache(async (): Promise<User | null> => {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) return null;
+  // En token som getts till en ansluten AI-app (MCP) loggar aldrig in på webbplatsen.
+  if (claims.client_id) return null;
   const email = typeof claims.email === "string" ? claims.email : "";
   const local = email.split("@")[0] ?? "";
   const name = local ? local.charAt(0).toUpperCase() + local.slice(1) : "Du";
@@ -54,6 +56,7 @@ type AccessRow = {
   org_slug: string | null;
   profile_access: boolean | null;
   list_access: boolean | null;
+  agent_access: boolean | null;
   role: Role | null;
 };
 
@@ -65,7 +68,7 @@ async function loadAccess(user: User): Promise<Access> {
   const read = async () =>
     (await pool.query(
       `select p.email, p.is_platform_admin, p.active, p.full_name, p.avatar_path,
-              o.id as org_id, o.name as org_name, o.slug as org_slug, o.profile_access, o.list_access, m.role
+              o.id as org_id, o.name as org_name, o.slug as org_slug, o.profile_access, o.list_access, o.agent_access, m.role
        from profiles p
        left join memberships m on m.user_id = p.user_id
        left join organizations o on o.id = m.org_id and o.active
@@ -84,7 +87,7 @@ async function loadAccess(user: User): Promise<Access> {
     row = await read();
   }
   const profile = row!;
-  if (!profile.active) return { user, org: null, role: null, isAdmin: false, profileAccess: false, listAccess: false };
+  if (!profile.active) return { user, org: null, role: null, isAdmin: false, profileAccess: false, listAccess: false, agentAccess: false };
   const named = { ...user, name: profile.full_name || user.name, avatarPath: profile.avatar_path };
 
   if (!profile.org_id) {
@@ -118,6 +121,7 @@ async function loadAccess(user: User): Promise<Access> {
     isAdmin: r.is_platform_admin,
     profileAccess: r.org_id ? r.profile_access === true : false,
     listAccess: r.org_id ? r.list_access === true : false,
+    agentAccess: r.org_id ? r.agent_access === true : false,
   };
 }
 
@@ -132,13 +136,13 @@ export const getAccess = cache(async (): Promise<Access> => {
   return loadAccess(user);
 });
 
-export type Member = { user: User; org: Org; role: Role; isAdmin: boolean; profileAccess: boolean; listAccess: boolean };
+export type Member = { user: User; org: Org; role: Role; isAdmin: boolean; profileAccess: boolean; listAccess: boolean; agentAccess: boolean };
 
 /** Bolagssidan: kräver medlemskap i ett aktivt bolag. */
 export async function requireMember(): Promise<Member> {
   const a = await getAccess();
   if (!a.org || !a.role) redirect(a.isAdmin ? "/admin" : "/no-access");
-  return { user: a.user, org: a.org, role: a.role, isAdmin: a.isAdmin, profileAccess: a.profileAccess, listAccess: a.listAccess };
+  return { user: a.user, org: a.org, role: a.role, isAdmin: a.isAdmin, profileAccess: a.profileAccess, listAccess: a.listAccess, agentAccess: a.agentAccess };
 }
 
 /** Bolagets ägare (eller plattformsadmin som också är medlem). */

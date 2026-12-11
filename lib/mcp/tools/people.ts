@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { handleAccessRequest } from "@/lib/admin-ops";
 import { pool } from "@/lib/db";
-import { cancelInvite, createOrganization, inviteMember, listInvites, listMembers, listOrganizations, listUsers, removeMember, setListAccess, setMemberRole, setOrgActive, setPlatformAdmin, setProfileAccess, setUserActive } from "@/lib/orgs";
+import { cancelInvite, createOrganization, inviteMember, listInvites, listMembers, listOrganizations, listUsers, removeMember, setAgentAccess, setListAccess, setMemberRole, setOrgActive, setPlatformAdmin, setProfileAccess, setUserActive } from "@/lib/orgs";
 import { slugify } from "@/lib/slug";
 import { baseUrl } from "@/lib/url";
 import { log, tool, ToolError } from "../tool";
@@ -42,7 +42,7 @@ export function registerPeople(server: McpServer): void {
     input: { organization: org },
     async run(a) {
       const o = await findOrg(a.organization);
-      const access = (await pool.query(`select profile_access, list_access from organizations where id = $1`, [o.id])).rows[0];
+      const access = (await pool.query(`select profile_access, list_access, agent_access from organizations where id = $1`, [o.id])).rows[0];
       return { ...o, ...access, medlemmar: (await listMembers(o.id)).map((m) => ({ ...m, avatar_path: undefined })), inbjudningar: await listInvites(o.id) };
     },
   });
@@ -86,13 +86,14 @@ export function registerPeople(server: McpServer): void {
   tool(server, {
     name: "set_organization_access",
     kind: "confirm",
-    description: "Slår av eller på ett bolag (active), Spaning (spaning) eller bläddring i alla listor (all_lists).",
-    input: { organization: org, access: z.enum(["active", "spaning", "all_lists"]), on: z.boolean() },
+    description: "Slår av eller på ett bolag (active), Spaning (spaning) bläddring i alla listor (all_lists) eller AI-assistenter för medlemmarna (agents).",
+    input: { organization: org, access: z.enum(["active", "spaning", "all_lists", "agents"]), on: z.boolean() },
     preview: async (a) => ({ bolag: (await findOrg(a.organization)).name, andras: a.access, till: a.on }),
     async run(a, actor) {
       const o = await findOrg(a.organization);
       const [fn, action] = a.access === "active" ? [setOrgActive, a.on ? "org.activate" : "org.deactivate"] as const
         : a.access === "spaning" ? [setProfileAccess, a.on ? "org.profile_access_on" : "org.profile_access_off"] as const
+        : a.access === "agents" ? [setAgentAccess, a.on ? "org.agent_access_on" : "org.agent_access_off"] as const
         : [setListAccess, a.on ? "org.list_access_on" : "org.list_access_off"] as const;
       await fn(o.id, a.on);
       await log(actor, action, "org", { id: o.slug, name: o.name });

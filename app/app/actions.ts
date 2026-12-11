@@ -3,9 +3,9 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/auth";
-import { pool } from "@/lib/db";
 import { CallError, logCall, setArchived, undoCall } from "@/lib/calls/log";
 import { KeepDateError, scheduleCallback } from "@/lib/calls/schedule";
+import { addCompanyNote } from "@/lib/calls/notes";
 import { setQueueOrder, type QueueOrder, QUEUE_ORDERS } from "@/lib/dialer/queue";
 import { stockholmToUtc } from "@/lib/time";
 
@@ -137,19 +137,12 @@ export type NoteResult = { ok: true; note: { id: string; body: string; createdAt
 /** En fri anteckning på ett företag, delad inom bolaget. Visas i tråden i ringläget. */
 export async function addNote(companyId: string, body: string): Promise<NoteResult> {
   const m = await requireMember();
-  const text = body.trim();
   if (!UUID.test(companyId)) return { ok: false, error: "Ogiltigt företag." };
-  if (text.length < 1 || text.length > 2000) return { ok: false, error: "Anteckningen måste vara mellan 1 och 2000 tecken." };
   try {
-    const { rows } = await pool.query(
-      `insert into company_notes (org_id, company_id, user_id, user_email, body)
-       select $1, c.id, $3, $4, $5 from companies c where c.id = $2
-       returning id, body, created_at, user_email`,
-      [m.org.id, companyId, m.user.id, m.user.email, text],
-    );
-    if (!rows[0]) return { ok: false, error: "Företaget finns inte." };
-    return { ok: true, note: { id: rows[0].id, body: rows[0].body, createdAt: new Date(rows[0].created_at).toISOString(), userEmail: rows[0].user_email } };
+    const n = await addCompanyNote(m.org.id, { id: m.user.id, email: m.user.email }, companyId, body);
+    return { ok: true, note: { id: n.id, body: n.body, createdAt: n.created_at.toISOString(), userEmail: n.user_email } };
   } catch (e) {
+    if (e instanceof CallError) return { ok: false, error: e.message };
     console.error("addNote misslyckades", e);
     return { ok: false, error: "Kunde inte spara anteckningen." };
   }

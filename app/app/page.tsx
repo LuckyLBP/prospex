@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { headers } from "next/headers";
+import AgentCard from "@/components/dashboard/AgentCard";
 import { ArrowUpRight, CalendarDays, PhoneCall } from "@/components/brand/icons";
 import Header from "@/components/dashboard/Header";
 import SupplierLogo from "@/components/ui/SupplierLogo";
@@ -23,6 +25,8 @@ export default async function StartPage() {
   // Spaning visas bara för bolag som en admin öppnat den för.
   const hasSpaning = m.profileAccess;
   if (hasSpaning) await sweepDeadProfiles();
+  const h = m.agentAccess ? await headers() : null;
+  const agentUrl = h ? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}/api/mcp/medlem` : null;
   const recentSpaningar = hasSpaning ? await orgProfiles(m.org.id, 4).catch(() => []) : [];
   const date = new Intl.DateTimeFormat("sv-SE", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
   const top = suppliers.slice(0, 6);
@@ -150,6 +154,8 @@ export default async function StartPage() {
           </Link>
 
           {hasSpaning && <SpaningWidget recent={recentSpaningar} />}
+
+          {agentUrl && <AgentCard url={agentUrl} />}
 
           <div className="rounded-3xl bg-white p-6">
             <h2 className="mb-2 flex items-center gap-2 text-[18px] font-semibold text-ink"><CalendarDays size={18} /> Synka kalendern</h2>

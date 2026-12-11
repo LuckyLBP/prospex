@@ -20,6 +20,11 @@ export async function setListAccess(orgId: string, on: boolean): Promise<void> {
   await pool.query(`update organizations set list_access = $2 where id = $1`, [orgId, on]);
 }
 
+/** Öppnar eller stänger anslutning av AI-assistenter (MCP) för ett bolag. Stängd slutar redan anslutna appar fungera direkt. */
+export async function setAgentAccess(orgId: string, on: boolean): Promise<void> {
+  await pool.query(`update organizations set agent_access = $2 where id = $1`, [orgId, on]);
+}
+
 export async function listMembers(orgId: string) {
   const { rows } = await pool.query(
     `select m.user_id, p.email, p.full_name, p.avatar_path, m.role, m.created_at,

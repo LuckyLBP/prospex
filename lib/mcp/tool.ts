@@ -3,6 +3,8 @@ import { z } from "zod";
 import { AdminOpError } from "@/lib/admin-ops";
 import { AgencyError } from "@/lib/agencies/store";
 import { audit } from "@/lib/audit";
+import { CallError } from "@/lib/calls/log";
+import { KeepDateError } from "@/lib/calls/schedule";
 import { ListError } from "@/lib/lists-admin";
 import { OrgError } from "@/lib/orgs";
 import { ProfileStartError } from "@/lib/profile/store";
@@ -16,7 +18,7 @@ import type { Actor } from "./auth";
 export class ToolError extends Error {}
 
 const MAX_CHARS = 60_000;
-const SHOWN = [ToolError, AdminOpError, AgencyError, ListError, OrgError, ProfileStartError, RunStartError, CollectorError];
+const SHOWN = [ToolError, AdminOpError, AgencyError, ListError, OrgError, ProfileStartError, RunStartError, CollectorError, CallError, KeepDateError];
 
 const text = (value: unknown, isError = false) => {
   const body = typeof value === "string" ? value : JSON.stringify(value, null, 1);

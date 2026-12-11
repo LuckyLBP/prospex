@@ -11,6 +11,8 @@ export type Filters = {
   phoneOnly?: boolean;
   /** Bara företag som lagts till hos leverantören eller listan de senaste RECENT_DAYS dygnen. */
   recentOnly?: boolean;
+  /** Bara företag vars webbplats bedömts som gammal. */
+  outdatedOnly?: boolean;
   /** Utfallsfilter för bolagets egen status: "att-ringa", "ej-ringd", "ej-svar" eller ett utfall. Kräver orgId. */
   outcome?: string;
   q?: string;
@@ -163,6 +165,7 @@ function where(f: Filters) {
   if (f.supplier) { args.push(f.supplier); cond.push(`s.slug = $${args.length}`); }
   if (f.city) { args.push(`%${f.city}%`); cond.push(`c.registry->'organisation'->'address'->>'city' ilike $${args.length}`); }
   if (f.phoneOnly) cond.push(`c.phone is not null`);
+  if (f.outdatedOnly) cond.push(`c.site_outdated`);
   if (f.recentOnly) { args.push(RECENT_DAYS); cond.push(`cs.first_seen_at > now() - make_interval(days => $${args.length})`); }
   const needle = f.q ? buildSearchNeedle(f.q) : null;
   if (needle) { args.push(needle); cond.push(`c.search_text like $${args.length}`); }

@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { pool } from "@/lib/db";
 import { baseUrl } from "@/lib/url";
-import { cancelInvite, createOrganization, inviteMember, OrgError, removeMember, setMemberRole, setListAccess, setOrgActive, setProfileAccess } from "@/lib/orgs";
+import { cancelInvite, createOrganization, inviteMember, OrgError, removeMember, setAgentAccess, setMemberRole, setListAccess, setOrgActive, setProfileAccess } from "@/lib/orgs";
 import { slugify } from "@/lib/slug";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -119,5 +119,14 @@ export async function cancelInviteAction(f: FormData) {
     const cur = (await pool.query(`select email from invitations where id = $1 and org_id = $2`, [inviteId, o.id])).rows[0];
     await cancelInvite(o.id, inviteId);
     if (cur) await audit(a.user, "invite.cancel", "invite", { id: o.slug, name: o.name, details: { email: cur.email, org: o.name } });
+  });
+}
+
+export async function toggleAgentAccessAction(f: FormData) {
+  const a = await requireAdmin();
+  const on = f.get("on") === "1";
+  await onOrg(f, on ? "Bolagets medlemmar kan nu ansluta AI-assistenter." : "AI-assistenter är avstängda för bolaget.", async (o) => {
+    await setAgentAccess(o.id, on);
+    await audit(a.user, on ? "org.agent_access_on" : "org.agent_access_off", "org", { id: o.slug, name: o.name });
   });
 }
