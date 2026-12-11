@@ -52,7 +52,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
             <thead><tr className="text-[11px] uppercase tracking-wide text-gray-500"><th className={th}>Säljare</th><th className={th}>Samtal</th><th className={th}>Nådda</th><th className={th}>Möten</th><th className={th}>Kunder</th></tr></thead>
             <tbody>
               {stats.sellers.map((s) => (
-                <tr key={s.userId} className="border-t border-gray-50">
+                <tr key={s.userId ?? s.email} className="border-t border-gray-50">
                   <td className="max-w-[200px] truncate px-5 py-2.5 font-medium text-ink">{s.email}</td>
                   <td className="px-5 py-2.5">{s.calls}</td><td className="px-5 py-2.5">{formatRate(s.reached, s.calls)}</td><td className="px-5 py-2.5">{s.meetings}</td><td className="px-5 py-2.5">{s.customers}</td>
                 </tr>
