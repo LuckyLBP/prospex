@@ -155,7 +155,7 @@ export default async function StartPage() {
 
           {hasSpaning && <SpaningWidget recent={recentSpaningar} />}
 
-          {agentUrl && <AgentCard url={agentUrl} />}
+          {agentUrl && <AgentCard url={agentUrl} scan={hasSpaning} owner={m.role === "owner"} />}
 
           <div className="rounded-3xl bg-white p-6">
             <h2 className="mb-2 flex items-center gap-2 text-[18px] font-semibold text-ink"><CalendarDays size={18} /> Synka kalendern</h2>
