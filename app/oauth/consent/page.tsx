@@ -38,7 +38,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
       <p className="mt-3 text-[14px] text-gray-600">
         {access.isAdmin
           ? `Appen kan göra allt du kan göra i admin, som ${access.user.email}: läsa alla bolag och användare, ändra källor, bjuda in och ta bort.`
-          : `Appen kan som ${access.user.email} läsa det du ser för ${access.org?.name} och logga samtal, återkomster och anteckningar. Den kan inte ändra listor eller teamet. Det den hämtar skickas till AI-tjänsten bakom appen.`}
+          : `Appen kan som ${access.user.email} läsa listorna och uppgifterna för ${access.org?.name} och logga samtal, återkomster och anteckningar. Den kan inte ändra listor eller teamet. Det den hämtar skickas till AI-tjänsten bakom appen.`}
       </p>
       <p className="mt-3 text-[13px] text-gray-500">Svaret skickas till:</p>
       <p className="mt-1 break-all rounded-xl bg-white px-4 py-3 font-mono text-[12px] text-ink">{data.redirect_uri}</p>

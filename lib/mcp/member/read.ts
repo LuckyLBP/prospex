@@ -1,30 +1,22 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { LIMIT_MESSAGE } from "@/lib/access/limits";
-import { checkRate } from "@/lib/access/meter";
 import { OUTCOMES, outcomeLabel, type CallOutcome } from "@/lib/calls/outcomes";
 import { loadReport } from "@/lib/daily-report";
 import { getCards } from "@/lib/dialer/cards";
 import { countCompanies, getRequestedSources, getSources, searchCompanies, type CompanyRow } from "@/lib/queries";
 import { dueCallbacks, homeStats, listContacts, teamStats, upcomingEvents } from "@/lib/workflow";
-import type { MemberActor } from "../auth";
 import { ToolError } from "../tool";
-import { memberTool, release, who } from "./shared";
+import { memberTool, throttle } from "./shared";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 100;
 const OUTCOME_VALUES = OUTCOMES.map((o) => o.value) as [CallOutcome, ...CallOutcome[]];
 const id = z.string().uuid().describe("Företagets id, från en sökning");
 
-/** Raden i en träfflista: aldrig telefon eller org.nr, precis som i appens listor. */
-const row = (c: CompanyRow) => ({ id: c.id, namn: c.name, ort: c.city, webbplats: c.website, kalla: c.supplier, tillagd: c.added_at, status: outcomeLabel((c.outcome as CallOutcome | null) ?? null) });
+/** Raden i en träfflista. Org.nr är inte med: för en enskild firma är det ett personnummer. */
+const row = (c: CompanyRow) => ({ id: c.id, namn: c.name, telefon: c.phone, epost: c.email, ort: c.city, webbplats: c.website, kalla: c.supplier, tillagd: c.added_at, status: outcomeLabel((c.outcome as CallOutcome | null) ?? null) });
 
 /** Ett företag kan finnas hos flera källor och ger då flera rader. */
 const unique = (rows: CompanyRow[]) => [...new Map(rows.map((r) => [r.id, r])).values()];
-
-async function limit(m: MemberActor, kind: "search" | "list") {
-  const rate = await checkRate(who(m), kind);
-  if (!rate.ok) throw new ToolError(LIMIT_MESSAGE.minute);
-}
 
 export function registerRead(server: McpServer): void {
   memberTool(server, {
@@ -33,7 +25,7 @@ export function registerRead(server: McpServer): void {
     description: "Dagens läge: försenade och dagens återringningar, kommande möten, mina siffror, nytt i listorna och nya företag att ringa.",
     input: {},
     async run(_a, m) {
-      await limit(m, "list");
+      await throttle(m, "list");
       const now = new Date();
       const [stats, callbacks, events, report, fresh] = await Promise.all([
         homeStats(m.orgId, m.id),
@@ -52,7 +44,7 @@ export function registerRead(server: McpServer): void {
     description: "Leverantörer och listor att söka i, med antal företag. Ger källans slug till search_companies.",
     input: {},
     async run(_a, m) {
-      await limit(m, "list");
+      await throttle(m, "list");
       const sources = [...(await getSources()), ...(await getRequestedSources(m.orgId))];
       return sources.map((s) => ({ slug: s.slug, namn: s.name, sort: s.kind === "list" ? "lista" : "leverantör", kategori: s.category, foretag: s.n }));
     },
@@ -61,7 +53,7 @@ export function registerRead(server: McpServer): void {
   memberTool(server, {
     name: "search_companies",
     kind: "read",
-    description: "Söker företag på namn, ort, källa, status eller gammal webbplats. Telefon och övriga uppgifter hämtas med get_company.",
+    description: "Söker företag på namn, ort, källa, status eller gammal webbplats, 100 per sida med telefon och e-post. Bläddra med page för att få hela listan. Allt annat hämtas med get_company.",
     input: {
       query: z.string().max(100).optional().describe("Namn, domän, telefon eller org.nr"),
       city: z.string().max(60).optional(),
@@ -72,13 +64,11 @@ export function registerRead(server: McpServer): void {
       page: z.number().int().min(1).optional(),
     },
     async run(a, m) {
-      await limit(m, a.query ? "search" : "list");
+      await throttle(m, a.query ? "search" : "list");
       const filters = { orgId: m.orgId, q: a.query?.trim(), city: a.city?.trim(), supplier: a.source, outcome: a.status, recentOnly: a.only_new, outdatedOnly: a.outdated_website };
-      // Samma regel som i appen: utan öppnad bläddring syns bara första sidan.
-      const paged = m.listAccess || m.isAdmin;
-      const page = paged ? (a.page ?? 1) : 1;
+      const page = a.page ?? 1;
       const [total, rows] = await Promise.all([countCompanies(filters), searchCompanies(filters, PAGE_SIZE, (page - 1) * PAGE_SIZE)]);
-      return { traffar: total, sida: page, fler_sidor: paged && total > page * PAGE_SIZE, foretag: unique(rows).map(row) };
+      return { traffar: total, sida: page, fler_sidor: total > page * PAGE_SIZE, foretag: unique(rows).map(row) };
     },
   });
 
@@ -88,7 +78,7 @@ export function registerRead(server: McpServer): void {
     description: "Allt om ett företag inför ett samtal: telefon, källor, webbplatsens brister, registeruppgifter, spaningen om den finns, tidigare samtal och anteckningar.",
     input: { company_id: id },
     async run(a, m) {
-      await release(m, a.company_id);
+      await throttle(m, "list");
       const [card] = await getCards(m.orgId, [a.company_id]);
       if (!card) throw new ToolError("Företaget finns inte.");
       const { signals, profile, canScan, ...rest } = card;
@@ -107,7 +97,7 @@ export function registerRead(server: McpServer): void {
     description: "Företag vi redan haft kontakt med, med utfall, anteckning och inbokade återkomster och möten.",
     input: { scope: z.enum(["mine", "company"]).optional().describe("mine = mina egna (standard), company = hela bolagets"), outcome: z.enum(OUTCOME_VALUES).optional(), query: z.string().max(100).optional() },
     async run(a, m) {
-      await limit(m, "list");
+      await throttle(m, "list");
       const rows = await listContacts(m.orgId, m.id, { scope: a.scope === "company" ? "org" : "mine", outcome: a.outcome, q: a.query });
       return { antal: rows.length, kontakter: rows.slice(0, 100).map((r) => ({ ...r, outcome: outcomeLabel(r.outcome) })) };
     },

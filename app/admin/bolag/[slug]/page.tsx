@@ -92,7 +92,7 @@ export default async function OrgDetailPage({ params, searchParams }: { params: 
           </form>
         </FormSection>
 
-        <FormSection title="AI-assistenter" description="Låter bolagets medlemmar ansluta Claude eller en annan AI-app. Den kan läsa det de själva ser och logga samtal, återkomster och anteckningar. Den kan inte ändra listor, källor eller teamet.">
+        <FormSection title="AI-assistenter" description="Låter bolagets medlemmar ansluta Claude eller en annan AI-app. Appen kan läsa alla listor i sin helhet, med telefon och e-post, utan dygnsgräns, och logga samtal, återkomster och anteckningar. Den kan inte ändra listor, källor eller teamet. Högst 10 spaningar per person och dag.">
           <form action={toggleAgentAccessAction} className="flex items-center gap-3">
             <input type="hidden" name="org_id" value={org.id} /><input type="hidden" name="on" value={org.agent_access ? "0" : "1"} />
             <StatusPill tone={org.agent_access ? "green" : "gray"}>{org.agent_access ? "Öppen" : "Stängd"}</StatusPill>

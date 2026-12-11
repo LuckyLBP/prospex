@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 import { LIMIT_MESSAGE } from "@/lib/access/limits";
-import { releaseCompanies } from "@/lib/access/meter";
+import { checkRate } from "@/lib/access/meter";
 import { getCompany } from "@/lib/workflow";
 import type { MemberActor } from "../auth";
 import { tool, ToolError } from "../tool";
@@ -14,16 +14,17 @@ export function memberTool<S extends z.ZodRawShape>(
   tool(server, { ...def, run: (args, actor) => def.run(args, actor as MemberActor) });
 }
 
-export const who = (m: MemberActor) => ({ userId: m.id, orgId: m.orgId, isAdmin: m.isAdmin });
-
 /**
- * Släpper ett företag till medlemmen inom samma dygns- och minutgränser som i appen. Anropas även före ändringar: annars
- * kunde en anteckning eller ett loggat samtal göra ett företag till "eget", och eget räknas inte mot gränsen.
+ * Listorna är fria för en ansluten app: inget dygnstak, och inget räknas mot gränserna i webbappen. Kvar är bara en
+ * hastighetsspärr per minut, så att en app i loop inte belastar databasen.
  */
-export async function release(m: MemberActor, companyId: string) {
+export async function throttle(m: MemberActor, kind: "search" | "list") {
+  const rate = await checkRate({ userId: m.id, orgId: m.orgId, isAdmin: m.isAdmin }, kind);
+  if (!rate.ok) throw new ToolError(LIMIT_MESSAGE.minute);
+}
+
+export async function findCompany(companyId: string) {
   const company = await getCompany(companyId);
   if (!company) throw new ToolError("Företaget finns inte.");
-  const plan = await releaseCompanies(who(m), [companyId]);
-  if (plan.reason) throw new ToolError(LIMIT_MESSAGE[plan.reason]);
   return company;
 }
