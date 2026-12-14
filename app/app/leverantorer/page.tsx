@@ -7,7 +7,7 @@ import { requireMember } from "@/lib/auth";
 
 export default async function SuppliersPage() {
   await requireMember();
-  const suppliers = await getSuppliersCached();
+  const suppliers = [...(await getSuppliersCached())].sort((a, b) => a.name.localeCompare(b.name, "sv", { sensitivity: "base" }));
   return (
     <>
       <Header title="Leverantörer" subtitle={`${suppliers.length} leverantörer med signal i databasen`} />
