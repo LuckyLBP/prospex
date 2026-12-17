@@ -65,7 +65,7 @@ export const defaultAutoDeps: AutoDeps = {
     const { rows } = await pool.query(
       `select
          exists (select 1 from company_profiles where domain = $1 and (status in ('queued','running','done') or (status = 'error' and created_at > now() - interval '24 hours'))) as profile,
-         exists (select 1 from suppliers where domain = $1 and method = 'agency') as source`,
+         exists (select 1 from suppliers where (domain = $1 or $1 = any(alias_domains)) and method = 'agency') as source`,
       [domain],
     );
     return Boolean(rows[0]?.profile || rows[0]?.source);
@@ -132,7 +132,7 @@ export async function getAgencyState(i: { domain: string | null; slug: string | 
        (select jsonb_build_object('status', r.status, 'error', r.error, 'note', r.note) from scrape_runs r where r.supplier_id = s.id order by r.created_at desc limit 1) as last_run,
        (select count(*)::int from company_signals cs where cs.supplier_id = s.id) as customers,
        exists (select 1 from company_profiles p where p.domain = s.domain and p.status in ('queued','running')) as profiling
-     from suppliers s where s.method = 'agency' and (($1::text is not null and s.domain = $1) or ($2::text is not null and s.slug = $2)) limit 1`,
+     from suppliers s where s.method = 'agency' and (($1::text is not null and (s.domain = $1 or $1 = any(s.alias_domains))) or ($2::text is not null and s.slug = $2)) limit 1`,
     [i.domain, i.slug],
   );
   const r = rows[0];

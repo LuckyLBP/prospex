@@ -29,7 +29,7 @@ export async function ensureAgencySupplier(i: { name: string; domain: string; lo
   try {
     await client.query("begin");
     await client.query(`select pg_advisory_xact_lock(hashtext($1))`, [`agency:${domain}`]);
-    const existing = (await client.query(`select id, slug, name from suppliers where domain = $1 limit 1`, [domain])).rows[0];
+    const existing = (await client.query(`select id, slug, name from suppliers where domain = $1 or $1 = any(alias_domains) limit 1`, [domain])).rows[0];
     if (existing) {
       await client.query("commit");
       return { id: existing.id, slug: existing.slug, name: existing.name, domain, created: false };
@@ -108,7 +108,7 @@ export async function removeAgencyCustomer(supplierId: string, companyId: string
 /** Byråns källa för en domän, om det finns en. Används för att se om en profil är en byrås. */
 export async function getAgencyByDomain(domain: string | null): Promise<{ id: string; slug: string; name: string; published: boolean } | null> {
   if (!domain) return null;
-  const { rows } = await pool.query(`select id, slug, name, published from suppliers where domain = $1 and method = 'agency' limit 1`, [domain]);
+  const { rows } = await pool.query(`select id, slug, name, published from suppliers where (domain = $1 or $1 = any(alias_domains)) and method = 'agency' limit 1`, [domain]);
   return rows[0] ?? null;
 }
 
@@ -135,7 +135,7 @@ export async function getSourceByDomain(domain: string | null, orgId: string | n
        exists (select 1 from list_requests lr where lr.supplier_id = s.id and lr.org_id = $2::uuid) as requested,
        (select jsonb_build_object('status', r.status, 'error', r.error, 'note', r.note, 'at', coalesce(r.finished_at, r.created_at))
           from scrape_runs r where r.supplier_id = s.id order by r.created_at desc limit 1) as last_run
-     from suppliers s where s.domain = $1 order by s.published desc, s.created_at limit 1`,
+     from suppliers s where (s.domain = $1 or $1 = any(s.alias_domains)) order by s.published desc, s.created_at limit 1`,
     [domain, orgId],
   );
   const r = rows[0];
