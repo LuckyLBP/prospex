@@ -4,12 +4,9 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { deepSeek } from "@ai-sdk/deepseek";
 import type { LanguageModel } from "ai";
 
-// Det enda stället som vet vilken AI-leverantör som används. Byt modell med PROFILE_MODEL, till exempel
-// "anthropic/claude-haiku-4.5" via Vercel AI Gateway.
-//
-// Standard: DeepSeek V4 Flash. Billigast och snabbast, och uppgiften är att sammanfatta fakta den fått,
-// inte att resonera. Har vi DEEPSEEK_API_KEY går anropet direkt till DeepSeek, annars genom gatewayen
-// (AI_GATEWAY_API_KEY lokalt, OIDC på Vercel).
+// Luna sammanfattar och klassificerar. Sol används för byråanalys och webbsökning.
+const LUNA = "gpt-6-luna";
+const SOL = "gpt-6.2-sol";
 
 export const DEFAULT_PROFILE_MODEL = "deepseek/deepseek-v4-flash";
 
@@ -18,7 +15,7 @@ export function isAiConfigured(): boolean {
 }
 
 export function profileModelId(): string {
-  if (process.env.OPENAI_API_KEY) return "gpt-4.1-mini";
+  if (process.env.OPENAI_API_KEY) return LUNA;
   return process.env.PROFILE_MODEL || DEFAULT_PROFILE_MODEL;
 }
 
@@ -52,7 +49,7 @@ export function primary(id: string, backup: string): LanguageModel {
       },
       async transformParams({ params }) {
         return { ...params, providerOptions: { ...params.providerOptions, openai: {
-          store: false, strictJsonSchema: false, ...params.providerOptions?.openai,
+          store: false, reasoningEffort: id === LUNA ? "none" : "low", strictJsonSchema: false, ...params.providerOptions?.openai,
         } } };
       },
     },
@@ -69,7 +66,7 @@ export const agencyClaudeId = (): string => process.env.AGENCY_MODEL || DEFAULT_
 /** Bedömningen av en kredit i en sidfot: ett kort svar på en liten text, så billigaste modellen räcker. */
 export const DEFAULT_CLASSIFY_MODEL = "claude-haiku-5-5";
 export const classifyClaudeId = (): string => process.env.CLASSIFY_MODEL || DEFAULT_CLASSIFY_MODEL;
-export const classifyModelId = (): string => process.env.OPENAI_API_KEY ? "gpt-4.1-mini" : classifyClaudeId();
+export const classifyModelId = (): string => process.env.OPENAI_API_KEY ? LUNA : classifyClaudeId();
 export const classifyModel = (): LanguageModel => primary(classifyModelId(), classifyClaudeId());
 
 /**
@@ -87,22 +84,22 @@ function anthropicProvider() {
  */
 export const DEFAULT_LOOKUP_MODEL = "claude-sonnet-5-5";
 export const lookupClaudeId = (): string => process.env.ORGNR_MODEL || DEFAULT_LOOKUP_MODEL;
-export const lookupModelId = (): string => process.env.OPENAI_API_KEY ? "gpt-4.1" : lookupClaudeId();
+export const lookupModelId = (): string => process.env.OPENAI_API_KEY ? SOL : lookupClaudeId();
 export const lookupModel = (): LanguageModel => primary(lookupModelId(), lookupClaudeId());
 
 /** Kontaktpersoner ur en sidas text: strukturera text som redan är utvald, så den billigaste modellen räcker. */
 export const DEFAULT_PEOPLE_MODEL = "claude-haiku-5-5";
 export const peopleClaudeId = (): string => process.env.PEOPLE_MODEL || DEFAULT_PEOPLE_MODEL;
-export const peopleModelId = (): string => process.env.OPENAI_API_KEY ? "gpt-4.1-mini" : peopleClaudeId();
+export const peopleModelId = (): string => process.env.OPENAI_API_KEY ? LUNA : peopleClaudeId();
 export const peopleModel = (): LanguageModel => primary(peopleModelId(), peopleClaudeId());
 
 /** Sökordshjälpen: korta förslag på söktexter ur modellens egen kunskap, så den billigaste modellen räcker. */
 export const DEFAULT_KEYWORD_MODEL = "claude-haiku-5-5";
 export const keywordClaudeId = (): string => process.env.KEYWORD_MODEL || DEFAULT_KEYWORD_MODEL;
-export const keywordModelId = (): string => process.env.OPENAI_API_KEY ? "gpt-4.1-mini" : keywordClaudeId();
+export const keywordModelId = (): string => process.env.OPENAI_API_KEY ? LUNA : keywordClaudeId();
 export const keywordModel = (): LanguageModel => primary(keywordModelId(), keywordClaudeId());
 
-export const agencyModelId = (): string => process.env.OPENAI_API_KEY ? "gpt-4.1" : agencyClaudeId();
+export const agencyModelId = (): string => process.env.OPENAI_API_KEY ? SOL : agencyClaudeId();
 export const agencyModel = (): LanguageModel => primary(agencyModelId(), agencyClaudeId());
 
 /**
@@ -114,6 +111,8 @@ const PRICE_SEK_PER_MILLION: Record<string, { input: number; output: number }> =
   "deepseek/deepseek-v4-flash": { input: 1.5, output: 3 },
 };
 const PRICE_USD_PER_MILLION: Record<string, { input: number; output: number }> = {
+  [LUNA]: { input: 0.1, output: 0.5 },
+  [SOL]: { input: 2, output: 10 },
   "gpt-4.1": { input: 2, output: 8 },
   "gpt-4.1-mini": { input: 0.4, output: 1.6 },
   "claude-sonnet-5-5": { input: 2, output: 10 },
