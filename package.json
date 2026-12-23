@@ -12,6 +12,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.78",
     "@ai-sdk/deepseek": "^3.0.62",
+    "@ai-sdk/openai": "4.0.90",
     "@modelcontextprotocol/server": "^2.5.0",
     "@solar-icons/react": "^2.3.2",
     "@supabase/ssr": "^0.12.7",

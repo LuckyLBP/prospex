@@ -1,3 +1,5 @@
+import { openai } from "@ai-sdk/openai";
+import { claudeBackup, lookupClaudeId } from "@/lib/ai/model";
 import { anthropic } from "@ai-sdk/anthropic";
 import { generateText, isStepCount, Output, type ToolSet } from "ai";
 import { z } from "zod";
@@ -71,18 +73,26 @@ export function registryMatches(c: LegalNameCandidate, org: Pick<CompanyRegistry
 export async function proposeOrgnrWithClaude(c: LegalNameCandidate, generate: typeof generateText = generateText): Promise<OrgnrProposal[]> {
   try {
     const place = [c.street, [c.postalCode?.replace(/^(\d{3})(\d{2})$/, "$1 $2"), c.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-    const result = await generate({
-      model: lookupModel(),
+    let modelId = lookupModelId();
+    const run = (useOpenAI: boolean) => generate({
+      model: useOpenAI ? lookupModel() : claudeBackup(lookupClaudeId()),
       instructions: LOOKUP_INSTRUCTIONS,
       prompt: `Bolagsnamn: ${c.name}\n${place ? `Adress: ${place}\n` : ""}Hitta organisationsnumret.`,
-      tools: { web_search: anthropic.tools.webSearch_20260318({ maxUses: 2, userLocation: { type: "approximate", country: "SE" } }) } as unknown as ToolSet,
+      providerOptions: useOpenAI ? { openai: { maxToolCalls: 2, store: false, strictJsonSchema: false } } : undefined,
+      tools: useOpenAI ? { web_search: openai.tools.webSearch({ userLocation: { type: "approximate", country: "SE" } }) } as unknown as ToolSet : { web_search: anthropic.tools.webSearch_20260318({ maxUses: 2, userLocation: { type: "approximate", country: "SE" } }) } as unknown as ToolSet,
       output: Output.object({ schema: ProposalOutput }),
       stopWhen: isStepCount(5),
       maxOutputTokens: 800,
       timeout: 60_000,
     });
+    const result = await run(Boolean(process.env.OPENAI_API_KEY)).catch(error => {
+      if (!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY) throw error;
+      modelId = lookupClaudeId();
+      console.warn("OpenAI search failed, trying Claude");
+      return run(false);
+    });
     const searches = result.steps.flatMap((s) => s.toolCalls).filter((t) => t.toolName === "web_search").length;
-    const cost = estimateCostSek(lookupModelId(), result.totalUsage.inputTokens ?? 0, result.totalUsage.outputTokens ?? 0, searches);
+    const cost = estimateCostSek(modelId, result.totalUsage.inputTokens ?? 0, result.totalUsage.outputTokens ?? 0, searches);
     console.log(`[orgnr] ${c.name}: ${result.output.proposals.length} förslag, ${searches} sökningar${cost === null ? "" : `, cirka ${cost.toFixed(2)} kr`}`);
     return result.output.proposals;
   } catch (e) {

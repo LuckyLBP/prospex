@@ -1,3 +1,5 @@
+import { openai } from "@ai-sdk/openai";
+import { claudeBackup, agencyClaudeId } from "@/lib/ai/model";
 import { anthropic } from "@ai-sdk/anthropic";
 import { generateText, isStepCount, Output, type ToolSet } from "ai";
 import { z } from "zod";
@@ -88,10 +90,10 @@ export function cleanCandidates(raw: AgencyAgentOutput["candidates"], agency: Ag
 
 export async function findCustomersWithClaude({ agency, known, signal, timeoutMs = CLAUDE_TIMEOUT_MS, generate = generateText }: AgencyAgentInput): Promise<AgencyAgentResult> {
   if (!isAnthropicConfigured()) throw new Error("ANTHROPIC_API_KEY saknas.");
-  const modelId = agencyModelId();
+  let modelId = agencyModelId();
 
-  const result = await generate({
-    model: agencyModel(),
+  const run = (useOpenAI: boolean) => generate({
+    model: useOpenAI ? agencyModel() : claudeBackup(agencyClaudeId()),
     instructions: AGENCY_INSTRUCTIONS,
     prompt: [
       `Byrå: ${agency.name}`,
@@ -99,7 +101,8 @@ export async function findCustomersWithClaude({ agency, known, signal, timeoutMs
       known.length > 0 ? `Redan kända (ta inte med): ${known.slice(0, 80).join(", ")}` : "Redan kända: inga",
       "Hitta byråns kunder enligt reglerna.",
     ].join("\n"),
-    tools: {
+    providerOptions: useOpenAI ? { openai: { maxToolCalls: MAX_SEARCHES, store: false, strictJsonSchema: false } } : undefined,
+    tools: useOpenAI ? { web_search: openai.tools.webSearch({ userLocation: { type: "approximate", country: "SE" } }) } as unknown as ToolSet : {
       web_search: anthropic.tools.webSearch_20260318({ maxUses: MAX_SEARCHES, userLocation: { type: "approximate", country: "SE" } }),
       web_fetch: anthropic.tools.webFetch_20260318({ maxUses: MAX_FETCHES, maxContentTokens: 4000 }),
       // Leverantörens egna verktyg körs hos Anthropic, och typen för "vilket verktyg som helst" känner inte igen dem.
@@ -109,6 +112,12 @@ export async function findCustomersWithClaude({ agency, known, signal, timeoutMs
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     abortSignal: signal,
     timeout: timeoutMs,
+  });
+  const result = await run(Boolean(process.env.OPENAI_API_KEY)).catch(error => {
+    if (!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY || signal?.aborted) throw error;
+    modelId = agencyClaudeId();
+    console.warn("OpenAI search failed, trying Claude");
+    return run(false);
   });
 
   const inputTokens = result.totalUsage.inputTokens ?? 0;

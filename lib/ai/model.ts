@@ -1,3 +1,5 @@
+import { openai } from "@ai-sdk/openai";
+import { wrapLanguageModel } from "ai";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { deepSeek } from "@ai-sdk/deepseek";
 import type { LanguageModel } from "ai";
@@ -12,15 +14,17 @@ import type { LanguageModel } from "ai";
 export const DEFAULT_PROFILE_MODEL = "deepseek/deepseek-v4-flash";
 
 export function isAiConfigured(): boolean {
-  return Boolean(process.env.DEEPSEEK_API_KEY || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL);
+  return Boolean(process.env.OPENAI_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL);
 }
 
 export function profileModelId(): string {
+  if (process.env.OPENAI_API_KEY) return "gpt-4.1-mini";
   return process.env.PROFILE_MODEL || DEFAULT_PROFILE_MODEL;
 }
 
 export function profileModel(): LanguageModel {
   const id = profileModelId();
+  if (process.env.OPENAI_API_KEY) return primary(id, DEFAULT_AGENCY_MODEL);
   if (process.env.DEEPSEEK_API_KEY && id.startsWith("deepseek/")) return deepSeek(id.slice("deepseek/".length));
   return id;
 }
@@ -30,16 +34,43 @@ export function providerOptionsFor(id: string): Record<string, Record<string, un
   return id.startsWith("deepseek/") ? { deepseek: { thinking: { type: "disabled" } } } : undefined;
 }
 
-// Byråer: Claude via Anthropic direkt (ANTHROPIC_API_KEY), eftersom Claudes inbyggda webbsökning och sidhämtning
-// bara finns där. Sonnet är standard: uppgiften är att leta och läsa, och Opus kostar dubbelt.
+// Webbverktyg är leverantörsspecifika. Byt modell och verktyg tillsammans vid ett nytt försök.
+export function primary(id: string, backup: string): LanguageModel {
+  if (!process.env.OPENAI_API_KEY) return anthropicProvider()(backup);
+  return wrapLanguageModel({
+    model: openai.responses(id),
+    middleware: {
+      specificationVersion: "v4",
+      async wrapGenerate({ doGenerate, params }) {
+        try {
+          return await doGenerate();
+        } catch (error) {
+          if (params.abortSignal?.aborted || !process.env.ANTHROPIC_API_KEY || params.tools?.some(t => t.name === "web_search")) throw error;
+          console.warn("OpenAI failed, trying Claude");
+          return anthropicProvider()(backup).doGenerate(params);
+        }
+      },
+      async transformParams({ params }) {
+        return { ...params, providerOptions: { ...params.providerOptions, openai: {
+          store: false, strictJsonSchema: false, ...params.providerOptions?.openai,
+        } } };
+      },
+    },
+  });
+}
+
+export function claudeBackup(id: string): LanguageModel {
+  return anthropicProvider()(id);
+}
 export const DEFAULT_AGENCY_MODEL = "claude-sonnet-5-5";
 
-export const isAnthropicConfigured = (): boolean => Boolean(process.env.ANTHROPIC_API_KEY);
-export const agencyModelId = (): string => process.env.AGENCY_MODEL || DEFAULT_AGENCY_MODEL;
+export const isAnthropicConfigured = (): boolean => Boolean(process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY);
+export const agencyClaudeId = (): string => process.env.AGENCY_MODEL || DEFAULT_AGENCY_MODEL;
 /** Bedömningen av en kredit i en sidfot: ett kort svar på en liten text, så billigaste modellen räcker. */
 export const DEFAULT_CLASSIFY_MODEL = "claude-haiku-5-5";
-export const classifyModelId = (): string => process.env.CLASSIFY_MODEL || DEFAULT_CLASSIFY_MODEL;
-export const classifyModel = (): LanguageModel => anthropicProvider()(classifyModelId());
+export const classifyClaudeId = (): string => process.env.CLASSIFY_MODEL || DEFAULT_CLASSIFY_MODEL;
+export const classifyModelId = (): string => process.env.OPENAI_API_KEY ? "gpt-4.1-mini" : classifyClaudeId();
+export const classifyModel = (): LanguageModel => primary(classifyModelId(), classifyClaudeId());
 
 /**
  * En nyckel som börjar på sk-ant-usr- hör till en användare och inte till en arbetsyta, och då måste varje anrop
@@ -55,20 +86,24 @@ function anthropicProvider() {
  * Sonnet hittade (kontrollerat 2026-10-12), så uppslaget använder Sonnet.
  */
 export const DEFAULT_LOOKUP_MODEL = "claude-sonnet-5-5";
-export const lookupModelId = (): string => process.env.ORGNR_MODEL || DEFAULT_LOOKUP_MODEL;
-export const lookupModel = (): LanguageModel => anthropicProvider()(lookupModelId());
+export const lookupClaudeId = (): string => process.env.ORGNR_MODEL || DEFAULT_LOOKUP_MODEL;
+export const lookupModelId = (): string => process.env.OPENAI_API_KEY ? "gpt-4.1" : lookupClaudeId();
+export const lookupModel = (): LanguageModel => primary(lookupModelId(), lookupClaudeId());
 
 /** Kontaktpersoner ur en sidas text: strukturera text som redan är utvald, så den billigaste modellen räcker. */
 export const DEFAULT_PEOPLE_MODEL = "claude-haiku-5-5";
-export const peopleModelId = (): string => process.env.PEOPLE_MODEL || DEFAULT_PEOPLE_MODEL;
-export const peopleModel = (): LanguageModel => anthropicProvider()(peopleModelId());
+export const peopleClaudeId = (): string => process.env.PEOPLE_MODEL || DEFAULT_PEOPLE_MODEL;
+export const peopleModelId = (): string => process.env.OPENAI_API_KEY ? "gpt-4.1-mini" : peopleClaudeId();
+export const peopleModel = (): LanguageModel => primary(peopleModelId(), peopleClaudeId());
 
 /** Sökordshjälpen: korta förslag på söktexter ur modellens egen kunskap, så den billigaste modellen räcker. */
 export const DEFAULT_KEYWORD_MODEL = "claude-haiku-5-5";
-export const keywordModelId = (): string => process.env.KEYWORD_MODEL || DEFAULT_KEYWORD_MODEL;
-export const keywordModel = (): LanguageModel => anthropicProvider()(keywordModelId());
+export const keywordClaudeId = (): string => process.env.KEYWORD_MODEL || DEFAULT_KEYWORD_MODEL;
+export const keywordModelId = (): string => process.env.OPENAI_API_KEY ? "gpt-4.1-mini" : keywordClaudeId();
+export const keywordModel = (): LanguageModel => primary(keywordModelId(), keywordClaudeId());
 
-export const agencyModel = (): LanguageModel => anthropicProvider()(agencyModelId());
+export const agencyModelId = (): string => process.env.OPENAI_API_KEY ? "gpt-4.1" : agencyClaudeId();
+export const agencyModel = (): LanguageModel => primary(agencyModelId(), agencyClaudeId());
 
 /**
  * Grov kostnad i kronor, bara för att visa storleksordningen. DeepSeek är en uppskattning i SEK per miljon tokens.
@@ -79,6 +114,8 @@ const PRICE_SEK_PER_MILLION: Record<string, { input: number; output: number }> =
   "deepseek/deepseek-v4-flash": { input: 1.5, output: 3 },
 };
 const PRICE_USD_PER_MILLION: Record<string, { input: number; output: number }> = {
+  "gpt-4.1": { input: 2, output: 8 },
+  "gpt-4.1-mini": { input: 0.4, output: 1.6 },
   "claude-sonnet-5-5": { input: 2, output: 10 },
   "claude-opus-5-5": { input: 4, output: 20 },
   // Haiku 5.5 kostar mer för prompter över 100 000 tokens, vilket aldrig gäller här.
