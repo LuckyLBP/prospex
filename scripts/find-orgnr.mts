@@ -14,6 +14,7 @@
 // (då är det nästan alltid byrån eller plattformen som står i sidfoten, inte företaget).
 // Personnummer (enskild firma) tas aldrig: findOrgNumber och vatOrgnr kräver att tredje siffran är minst 2.
 
+import { USER_AGENT } from "../lib/scrapers/user-agent.ts";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +26,6 @@ const TIMEOUT_MS = 8_000;
 const MAX_BYTES = 512_000;
 const MAX_PAGES = 6;
 const MAX_SHARED = 2;
-const USER_AGENT = "Mozilla/5.0 (compatible; ProspexBot/1.0; +https://prospex.se)";
 
 const LINK_HINT = /kontakt|contact|om-?oss|about|villkor|terms|integritet|privacy|gdpr|personuppgift|cookie|impressum|foretag|företag/i;
 const FALLBACK_PATHS = ["/kontakt", "/kontakta-oss", "/om-oss", "/contact", "/about", "/integritetspolicy", "/kopvillkor", "/allmanna-villkor"];

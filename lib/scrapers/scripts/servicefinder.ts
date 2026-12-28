@@ -1,3 +1,4 @@
+import { USER_AGENT } from "../user-agent";
 import { pool } from "@/lib/db";
 import { CollectorError, type CollectBatch, type CollectContext } from "../types";
 import type { ScriptHandler } from "./index";
@@ -11,7 +12,7 @@ import { parseProfile, parseSitemapProfiles, toItem, type ServiceFinderProfile }
 // förskjuter högst en handfull rader, och upserten gör en omläst rad till en uppdatering.
 //
 // robots.txt tillåter /foretag/ (bara /api och /graphql är spärrade). Förfrågningarna går två åt gången
-// med paus emellan, med en User-Agent som säger vem vi är. En profil som är inaktiv ger 404 eller en sida
+// med paus emellan och gemensam User-Agent. En profil som är inaktiv ger 404 eller en sida
 // utan företagsdata och hoppas över, och det är normalt: ett blockerande svar (403, 429) avbryter däremot
 // körningen i stället för att hamras vidare.
 //
@@ -27,7 +28,6 @@ const BATCH_SIZE = 25;
 const CONCURRENCY = 2;
 const PAUSE_MS = 400;
 const TIMEOUT_MS = 15_000;
-const USER_AGENT = "Mozilla/5.0 (compatible; ProspexBot/1.0; +https://prospex.se)";
 
 function readOffset(cursor: unknown): number {
   if (cursor && typeof cursor === "object" && "offset" in cursor) {

@@ -1,3 +1,4 @@
+import { USER_AGENT } from "../user-agent";
 import { CollectorError, type CollectBatch, type CollectContext, type CollectedItem } from "../types";
 import type { ScriptHandler } from "./index";
 import { parseProfilePage, parseProfileUrls } from "./brabyggare-parse";
@@ -17,7 +18,6 @@ const SITEMAP_URL = "https://www.brabyggare.se/sitemap.xml";
 const BATCH_SIZE = 25;
 const CONCURRENCY = 4;
 const TIMEOUT_MS = 10_000;
-const USER_AGENT = "Mozilla/5.0 (compatible; EffektivMediaBot/1.0; +https://effektivmedia.nu)";
 
 function readOffset(cursor: unknown): number {
   if (cursor && typeof cursor === "object" && "offset" in cursor) {

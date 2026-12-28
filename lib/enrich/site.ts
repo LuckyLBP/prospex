@@ -1,3 +1,4 @@
+import { USER_AGENT } from "../scrapers/user-agent";
 import { extractContacts, isInterstitial, type ExtractedContacts } from "./extract";
 import { auditSite, type SiteAudit } from "./audit";
 import { websiteUrl } from "@/lib/scrapers/domain";
@@ -23,10 +24,6 @@ import { websiteCity } from "./city";
 
 const TIMEOUT_MS = 8_000;
 const MAX_BYTES = 512_000;
-
-// Identify Prospex directly. Several shared hosts close the connection on
-// the old Mozilla-compatible EffektivMediaBot header before sending HTML.
-const USER_AGENT = "Prospex/1.0 (+https://prospex.se)";
 
 export interface EnrichedSite extends ExtractedContacts {
   city: string | null;

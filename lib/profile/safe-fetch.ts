@@ -1,3 +1,4 @@
+import { USER_AGENT } from "../scrapers/user-agent";
 import dns from "node:dns";
 import { Agent, fetch as undiciFetch } from "undici";
 import { readCapped } from "@/lib/enrich/site";
@@ -16,7 +17,6 @@ import type { Headers } from "./detectors";
 
 const TIMEOUT_MS = 8_000;
 const MAX_HOPS = 3;
-export const USER_AGENT = "Mozilla/5.0 (compatible; ProspexBot/1.0; +https://prospex.se)";
 const KEEP_HEADERS = ["server", "x-powered-by", "cf-ray", "x-vercel-id", "x-nf-request-id", "x-kinsta-cache", "via", "content-type"];
 
 type LookupCallback = (err: NodeJS.ErrnoException | null, address?: string | dns.LookupAddress[], family?: number) => void;

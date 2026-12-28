@@ -1,3 +1,4 @@
+import { USER_AGENT } from "../user-agent";
 import { pool } from "@/lib/db";
 import { CollectorError, type CollectBatch, type CollectContext } from "../types";
 import type { ScriptHandler } from "./index";
@@ -10,7 +11,7 @@ import { parseProfile, parseSitemapSlugs, toItem, type BokaProfile } from "./bok
 // uppdatering. Eventsidorna (/event/...) och kategorisidorna (där leverantörerna laddas i webbläsaren) ingår inte.
 //
 // robots.txt tillåter bokningssidorna (spärrat är bland annat /mypage, /calendar och /login). Förfrågningarna går
-// två åt gången med paus emellan, med en User-Agent som säger vem vi är. En sida som inte finns längre hoppas
+// två åt gången med paus emellan och gemensam User-Agent. En sida som inte finns längre hoppas
 // över, medan ett blockerande svar (403, 429) avbryter körningen i stället för att hamras vidare.
 //
 // Sidorna ger namn, telefon, adress och webbplats, men varken org.nr eller e-post. Webbplatsen köas för
@@ -21,7 +22,6 @@ const BATCH_SIZE = 25;
 const CONCURRENCY = 2;
 const PAUSE_MS = 400;
 const TIMEOUT_MS = 20_000;
-const USER_AGENT = "Mozilla/5.0 (compatible; ProspexBot/1.0; +https://prospex.se)";
 
 function readOffset(cursor: unknown): number {
   if (cursor && typeof cursor === "object" && "offset" in cursor) {

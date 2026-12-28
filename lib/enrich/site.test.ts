@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { enrichDomain, readCapped } from "./site";
 
 describe("enrichDomain", () => {
-  it("identifies Prospex on both the homepage and the contact page", async () => {
+  it("uses an unbranded crawler identifier on the homepage and contact page", async () => {
     const agents: (string | null)[] = [];
     const site = await enrichDomain("tak.se", {
       fetch: async (url, init) => {
@@ -11,7 +11,7 @@ describe("enrichDomain", () => {
         return new Response(html, { headers: { "Content-Type": "text/html" } });
       },
     });
-    expect(agents).toEqual(["Prospex/1.0 (+https://prospex.se)", "Prospex/1.0 (+https://prospex.se)"]);
+    expect(agents).toEqual(["CompanyDirectoryCrawler/1.0", "CompanyDirectoryCrawler/1.0"]);
     expect(site).toMatchObject({ companyName: "Tak AB", email: "info@tak.se", error: null });
   });
 

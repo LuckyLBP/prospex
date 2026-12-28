@@ -1,3 +1,4 @@
+import { USER_AGENT } from "../user-agent";
 import { CollectorError, type CollectBatch, type CollectContext } from "../types";
 import type { ScriptHandler } from "./index";
 import { parseProfile, parseProfileLinks, toItem, type DorunnerProfile } from "./dorunner-parse";
@@ -9,7 +10,7 @@ import { parseProfile, parseProfileLinks, toItem, type DorunnerProfile } from ".
 // lagras i markören, så markören är bara en position i den; upserten gör en omläst rad till en uppdatering.
 //
 // robots.txt tillåter /katalog och /företag/ (spärrat är bland annat /företag/*/revie*, som vi inte rör).
-// Förfrågningarna går två åt gången med paus emellan, med en User-Agent som säger vem vi är. Ett blockerande
+// Förfrågningarna går två åt gången med paus emellan och gemensam User-Agent. Ett blockerande
 // svar (403, 429) avbryter körningen i stället för att hamras vidare.
 //
 // Telefon och org.nr på sidorna är Dorunners egna, så profilen ger bara namn, betyg och webbplats. Företag med
@@ -22,7 +23,6 @@ const BATCH_SIZE = 25;
 const CONCURRENCY = 2;
 const PAUSE_MS = 400;
 const TIMEOUT_MS = 20_000;
-const USER_AGENT = "Mozilla/5.0 (compatible; ProspexBot/1.0; +https://prospex.se)";
 
 function readOffset(cursor: unknown): number {
   if (cursor && typeof cursor === "object" && "offset" in cursor) {
