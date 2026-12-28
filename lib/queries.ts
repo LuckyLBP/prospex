@@ -1,3 +1,4 @@
+import { CITY_SQL } from "@/lib/enrich/city";
 import { pool } from "./db";
 import { buildSearchNeedle } from "./records/search";
 import { RECENT_DAYS } from "./recent";
@@ -24,6 +25,7 @@ export type Filters = {
 export type CompanyRow = {
   id: string;
   name: string | null;
+  domain: string | null;
   orgnr: string | null;
   phone: string | null;
   email: string | null;
@@ -163,7 +165,7 @@ function where(f: Filters) {
   const cond: string[] = [];
   const args: unknown[] = [];
   if (f.supplier) { args.push(f.supplier); cond.push(`s.slug = $${args.length}`); }
-  if (f.city) { args.push(`%${f.city}%`); cond.push(`c.registry->'organisation'->'address'->>'city' ilike $${args.length}`); }
+  if (f.city) { args.push(`%${f.city}%`); cond.push(`${CITY_SQL} ilike $${args.length}`); }
   if (f.phoneOnly) cond.push(`c.phone is not null`);
   if (f.outdatedOnly) cond.push(`c.site_outdated`);
   if (f.recentOnly) { args.push(RECENT_DAYS); cond.push(`cs.first_seen_at > now() - make_interval(days => $${args.length})`); }
@@ -210,12 +212,12 @@ export async function searchCompanies(f: Filters, limit: number, offset = 0) {
   const args = [...w.args];
   const fr = from(f, args);
   const { rows } = await pool.query(
-    `select c.id, c.name, c.orgnr, c.phone, c.email, c.website,
-            c.registry->'organisation'->'address'->>'city' as city,
+    `select c.id, c.name, c.domain, c.orgnr, c.phone, c.email, c.website,
+            ${CITY_SQL} as city,
             s.name as supplier, s.logo_path as supplier_logo, cs.source_url, cs.first_seen_at as added_at,
             ${f.orgId ? "k.outcome, k.archived_at" : "null::text as outcome, null::timestamptz as archived_at"}
      ${fr} ${w.sql}
-     order by c.name nulls last, c.id
+     order by c.name nulls last, c.domain, c.id, s.id
      limit ${Math.floor(limit)} offset ${Math.floor(offset)}`,
     args,
   );
@@ -236,7 +238,7 @@ export async function globalSearch(q: string, limit = 8) {
   const needle = buildSearchNeedle(q);
   if (!needle) return [];
   const { rows } = await pool.query(
-    `select c.id, c.name, c.registry->'organisation'->'address'->>'city' as city,
+    `select c.id, coalesce(c.name, c.domain) as name, ${CITY_SQL} as city,
             (select string_agg(s.name, ', ' order by s.name) from company_signals cs
                join suppliers s on s.id = cs.supplier_id and s.published where cs.company_id = c.id) as suppliers
      from companies c

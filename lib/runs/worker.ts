@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { metric } from "@vercel/functions";
 import { notifyListReady } from "@/lib/agencies/publish";
 import { invalidateCatalogue } from "@/lib/catalogue-tag";
 import { pool } from "@/lib/db";
@@ -9,7 +10,7 @@ import { isOutdated, type SiteAudit } from "@/lib/enrich/audit";
 import { mapWithConcurrency } from "@/lib/concurrency";
 import { BolagsverketError, isBolagsverketConfigured, isBolagsverketTest } from "@/lib/bolagsverket/client";
 import { refreshRegistry } from "@/lib/bolagsverket/registry";
-import { failRun, upsertItems } from "./store";
+import { failRun, finishCollect, upsertItems } from "./store";
 
 /**
  * Körningens tillståndsmaskin.
@@ -172,11 +173,6 @@ async function recordRunStats(runId: string, batch: { usage?: { credits?: number
   );
 }
 
-async function finishCollect(runId: string): Promise<"done"> {
-  await pool.query(`update scrape_runs set stage = 'enrich', cursor = null where id = $1`, [runId]);
-  return "done";
-}
-
 async function upsertWithRetry(supplierId: string, runId: string, items: Parameters<typeof upsertItems>[2]) {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -204,36 +200,47 @@ async function runEnrichStage(runId: string, source: Source, deadline: number): 
     await pool.query(`update scrape_runs set enrich_total = $2, stage = 'enrich' where id = $1`, [runId, total]);
   }
 
-  while (Date.now() < deadline) {
-    if (!(await stillRunning(runId))) return "done";
+  const started = performance.now();
+  const initialDone = done, initialFailed = failed;
+  try {
+    while (Date.now() < deadline) {
+      if (!(await stillRunning(runId))) return "done";
 
-    const records = (await pool.query(
-      `select c.id, c.domain from companies c where c.enriched_at is null and c.domain is not null and ${SCOPE} order by c.first_seen_at limit ${ENRICH_CHUNK}`,
-      [source.id],
-    )).rows as { id: string; domain: string }[];
-    if (records.length === 0) return "done";
+      const records = (await pool.query(
+        `select c.id, c.domain from companies c where c.enriched_at is null and c.domain is not null and ${SCOPE} order by c.first_seen_at limit ${ENRICH_CHUNK}`,
+        [source.id],
+      )).rows as { id: string; domain: string }[];
+      if (records.length === 0) return "done";
 
-    // Ett besök som inte startat när tiden gått ut lämnas ifred; företaget leder kön nästa omgång.
-    const results = await mapWithConcurrency(records, ENRICH_CONCURRENCY, async (record) => ({
-      record,
-      site: Date.now() < deadline ? await enrichDomain(record.domain) : null,
-    }));
+      // Ett besök som inte startat när tiden gått ut lämnas ifred; företaget leder kön nästa omgång.
+      const results = await mapWithConcurrency(records, ENRICH_CONCURRENCY, async (record) => ({
+        record,
+        site: Date.now() < deadline ? await enrichDomain(record.domain) : null,
+      }));
 
-    for (const { record, site } of results) {
-      if (!site) continue;
-      // enriched_at sätts även vid fel: kön är "inte försökt än", annars skulle en domän som aldrig svarar köas för evigt.
-      await applyEnrichment(record.id, {
-        error: site.error, name: site.companyName, email: site.email, phone: site.phone, orgnr: site.orgnr, website: site.website,
-        extra: site.emails.length > 0 || site.phones.length > 0 ? { emails: site.emails, phones: site.phones } : null,
-        audit: site.audit,
-      });
-      if (site.error) failed++;
-      done++;
+      for (const { record, site } of results) {
+        if (!site) continue;
+        // enriched_at sätts även vid fel: kön är "inte försökt än", annars skulle en domän som aldrig svarar köas för evigt.
+        await applyEnrichment(record.id, {
+          error: site.error, name: site.companyName, email: site.email, phone: site.phone, orgnr: site.orgnr, website: site.website,
+          extra: site.emails.length || site.phones.length || site.city
+            ? { emails: site.emails, phones: site.phones, websiteCity: site.city ?? undefined } : null,
+          audit: site.audit,
+        });
+        if (site.error) failed++;
+        done++;
+      }
+
+      await pool.query(`update scrape_runs set enriched_count = $2, enrich_failed = $3, enrich_total = $4, heartbeat_at = now() where id = $1`, [runId, done, failed, Math.max(total, done)]);
     }
-
-    await pool.query(`update scrape_runs set enriched_count = $2, enrich_failed = $3, enrich_total = $4, heartbeat_at = now() where id = $1`, [runId, done, failed, Math.max(total, done)]);
+    return "budget";
+  } finally {
+    if (done > initialDone) {
+      metric("enrich.sites", done - initialDone);
+      metric("enrich.failed", failed - initialFailed);
+      metric("enrich.duration_ms", performance.now() - started);
+    }
   }
-  return "budget";
 }
 
 /**
@@ -248,7 +255,7 @@ async function applyEnrichment(
   await pool.query(
     `update companies set enriched_at = now(), enrich_error = $2,
        name = coalesce(name, $3), email = coalesce(email, $4), phone = coalesce(phone, $5), orgnr = coalesce(orgnr, $6), website = coalesce(website, $7),
-       enrichment = coalesce($8::jsonb, enrichment),
+       enrichment = case when $8::jsonb is null then enrichment else coalesce(enrichment, '{}'::jsonb) || $8::jsonb end,
        site_audit = $9::jsonb, site_audited_at = now(), site_outdated = $10
      where id = $1`,
     [companyId, u.error, u.name, u.email, u.phone, u.orgnr, u.website, u.extra ? JSON.stringify(u.extra) : null, u.audit ? JSON.stringify(u.audit) : null, u.audit ? isOutdated(u.audit) : null],

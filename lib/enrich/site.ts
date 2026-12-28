@@ -1,6 +1,9 @@
 import { extractContacts, isInterstitial, type ExtractedContacts } from "./extract";
 import { auditSite, type SiteAudit } from "./audit";
 import { websiteUrl } from "@/lib/scrapers/domain";
+import { findLegalNames } from "@/lib/profile/legal-name";
+import { withinBoundary } from "@/lib/profile/safe-url";
+import { websiteCity } from "./city";
 
 /**
  * Visiting one collected domain to find out who owns it.
@@ -21,12 +24,12 @@ import { websiteUrl } from "@/lib/scrapers/domain";
 const TIMEOUT_MS = 8_000;
 const MAX_BYTES = 512_000;
 
-// Identifies the crawler and says who to contact, which is what a site owner
-// who sees it in their logs needs.
-const USER_AGENT =
-  "Mozilla/5.0 (compatible; EffektivMediaBot/1.0; +https://effektivmedia.nu)";
+// Identify Prospex directly. Several shared hosts close the connection on
+// the old Mozilla-compatible EffektivMediaBot header before sending HTML.
+const USER_AGENT = "Prospex/1.0 (+https://prospex.se)";
 
 export interface EnrichedSite extends ExtractedContacts {
+  city: string | null;
   website: string | null;
   error: string | null;
   /** Read off the same home page; null when there was no page to read. */
@@ -134,7 +137,11 @@ export async function enrichDomain(
     (await fetchPage(websiteUrl(domain), deps)) ?? (await fetchPage(`http://${domain}`, deps));
 
   if (!home) {
-    return { ...empty, website: null, error: "Webbplatsen svarade inte.", audit: null };
+    return { ...empty, city: null, website: null, error: "Webbplatsen svarade inte.", audit: null };
+  }
+  // An expired domain may now point to a hosting company or another business.
+  if (!withinBoundary(new URL(home.finalUrl).hostname, domain)) {
+    return { ...empty, city: null, website: null, error: "Webbplatsen omdirigerade till en annan domän.", audit: null };
   }
 
   // Storing an empty record for a challenge page would say "this company has no
@@ -142,6 +149,7 @@ export async function enrichDomain(
   if (isInterstitial(home.html)) {
     return {
       ...empty,
+      city: null,
       website: home.finalUrl,
       error: "Webbplatsen svarade med en robotkontroll i stället för sidan.",
       audit: null,
@@ -149,12 +157,14 @@ export async function enrichDomain(
   }
 
   let found = extractContacts(home.html, domain);
+  const pages = [home.html];
 
   // A contact page is only worth a request when something is still missing.
   if (!found.email || !found.phone || !found.orgnr) {
     for (const path of CONTACT_PATHS) {
       const page = await fetchPage(new URL(path, home.finalUrl).toString(), deps);
-      if (!page) continue;
+      if (!page || !withinBoundary(new URL(page.finalUrl).hostname, domain) || isInterstitial(page.html)) continue;
+      pages.push(page.html);
       const extra = extractContacts(page.html, domain);
       found = {
         companyName: found.companyName ?? extra.companyName,
@@ -168,7 +178,8 @@ export async function enrichDomain(
     }
   }
 
-  return { ...found, website: home.finalUrl, error: null, audit: auditSite(home.html, home.finalUrl) };
+  const city = websiteCity(found.companyName, findLegalNames(pages));
+  return { ...found, city, website: home.finalUrl, error: null, audit: auditSite(home.html, home.finalUrl) };
 }
 
 /**

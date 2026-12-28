@@ -8,6 +8,7 @@ import ScanControl from "./ScanControl";
 import { formatDateTime } from "@/lib/time";
 import { formatSwedishPhone } from "@/lib/enrich/phone";
 import { signalNote } from "@/lib/signal-note";
+import { normalizeDomain } from "@/lib/scrapers/domain";
 import type { DialerCard } from "@/lib/dialer/card-types";
 import ScheduleCallback from "./ScheduleCallback";
 
@@ -144,7 +145,7 @@ export default function CompanyPanel({ card, mode, me, copied, onCopy, draft, on
       </div>
 
       <div>
-        <h2 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink sm:text-[32px]">{card.name ?? "Okänt företag"}</h2>
+        <h2 className="break-words text-[28px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink sm:text-[32px]">{card.name ?? normalizeDomain(card.website) ?? "Okänt företag"}</h2>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-gray-500">
           {card.city && <span className="inline-flex items-center gap-1"><MapPin size={14} />{card.city}</span>}
           {r?.active === true && <span className="inline-flex items-center gap-1 text-emerald-700"><Check size={14} />Aktivt bolag</span>}

@@ -5,6 +5,7 @@ import SupplierFilter from "./SupplierFilter";
 import SupplierLogo from "@/components/ui/SupplierLogo";
 import { NewCompanyBadge } from "@/components/ui/NewBadge";
 import { getSourceCached, getSourcesCached } from "@/lib/cached";
+import { companyDisplay } from "@/lib/records/display";
 import { countCompanies, getRequestedSource, searchCompanies, type Filters } from "@/lib/queries";
 import { archiveAction } from "@/app/app/actions";
 import { OUTCOME_FILTER_OPTIONS, DEFAULT_OUTCOME_FILTER, effectiveOutcomeFilter, parseOutcomeFilter } from "@/lib/calls/outcome-filter";
@@ -59,7 +60,7 @@ export default async function ListView({
           </div>
         )}
         <label className="text-[12px] font-medium text-gray-500">Sök
-          <input name="q" defaultValue={sp.q ?? ""} placeholder="Namn, telefon, org.nr" className={`mt-1 ${field}`} />
+          <input name="q" defaultValue={sp.q ?? ""} placeholder="Namn, domän, telefon, org.nr" className={`mt-1 ${field}`} />
         </label>
         <label className="text-[12px] font-medium text-gray-500">Ort
           <input name="city" defaultValue={sp.city ?? ""} placeholder="t.ex. Göteborg" className={`mt-1 ${field}`} />
@@ -101,31 +102,34 @@ export default async function ListView({
         <table className="w-full min-w-[760px] text-left text-[14px]">
           <thead>
             <tr className="border-b border-gray-100 text-[12px] uppercase tracking-wide text-gray-500">
-              {["Företag", "Ort", "Leverantör eller lista", "Utfall", "Källa", ""].map((h) => <th key={h} className="px-5 py-4 font-medium">{h}</th>)}
+              {["Företag", "Ort", "Leverantör eller lista", "Utfall", "Länk", ""].map((h) => <th key={h} className="px-5 py-4 font-medium">{h}</th>)}
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={`${r.id}-${r.supplier}`} className="border-b border-gray-50 last:border-0">
-                <td className="px-5 py-3 font-medium text-ink"><span className="flex max-w-[300px] items-center gap-2"><Link href={`/app/foretag/${r.id}`} className="truncate hover:underline">{r.name ?? "-"}</Link><NewCompanyBadge supplier={r.supplier} addedAt={r.added_at} /></span></td>
-                <td className="px-5 py-3 text-gray-600">{r.city ?? "-"}</td>
-                <td className="px-5 py-3 text-gray-900"><span className="flex items-center gap-2"><SupplierLogo name={r.supplier} logo={r.supplier_logo} size={24} />{r.supplier}</span></td>
-                <td className="px-5 py-3"><OutcomeCell companyId={r.id} outcome={r.outcome as never} /></td>
-                <td className="px-5 py-3">
-                  {r.source_url ? <a href={r.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">Öppna <ArrowUpRight size={13} /></a> : "-"}
-                </td>
-                <td className="px-5 py-3 text-right">
-                  <form action={archiveAction}>
-                    <input type="hidden" name="company_id" value={r.id} />
-                    <input type="hidden" name="archived" value={archived ? "0" : "1"} />
-                    <input type="hidden" name="redirect_to" value={here} />
-                    <button title={archived ? "Återställ" : "Arkivera"} className="text-gray-400 hover:text-ink">
-                      {archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
-                    </button>
-                  </form>
-                </td>
-              </tr>
-            ))}
+            {rows.map((r) => {
+              const display = companyDisplay(r);
+              return (
+                <tr key={`${r.id}-${r.supplier}`} className="border-b border-gray-50 last:border-0">
+                  <td className="px-5 py-3 font-medium text-ink"><span className="flex max-w-[300px] items-center gap-2"><Link href={`/app/foretag/${r.id}`} className="truncate hover:underline">{display.name}</Link><NewCompanyBadge supplier={r.supplier} addedAt={r.added_at} /></span></td>
+                  <td className="px-5 py-3 text-gray-600">{r.city ?? "-"}</td>
+                  <td className="px-5 py-3 text-gray-900"><span className="flex items-center gap-2"><SupplierLogo name={r.supplier} logo={r.supplier_logo} size={24} />{r.supplier}</span></td>
+                  <td className="px-5 py-3"><OutcomeCell companyId={r.id} outcome={r.outcome as never} /></td>
+                  <td className="px-5 py-3">
+                    {display.href ? <a href={display.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">{display.label} <ArrowUpRight size={13} /></a> : "-"}
+                  </td>
+                  <td className="px-5 py-3 text-right">
+                    <form action={archiveAction}>
+                      <input type="hidden" name="company_id" value={r.id} />
+                      <input type="hidden" name="archived" value={archived ? "0" : "1"} />
+                      <input type="hidden" name="redirect_to" value={here} />
+                      <button title={archived ? "Återställ" : "Arkivera"} className="text-gray-400 hover:text-ink">
+                        {archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              );
+            })}
             {rows.length === 0 && <tr><td colSpan={8} className="px-5 py-10 text-center text-gray-500">{archived ? "Arkivet är tomt." : "Inga företag matchar filtret."}</td></tr>}
           </tbody>
         </table>

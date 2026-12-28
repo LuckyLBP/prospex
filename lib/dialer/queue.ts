@@ -1,3 +1,4 @@
+import { CITY_SQL } from "@/lib/enrich/city";
 import { pool } from "../db";
 import { visibleTo } from "../agencies/visible";
 import { addDays, dateKey, startOfDayUtc } from "../time";
@@ -19,8 +20,6 @@ export async function setQueueOrder(userId: string, order: QueueOrder) {
     [userId, order],
   );
 }
-
-const CITY = `c.registry->'organisation'->'address'->>'city'`;
 
 /**
  * Kön av företag-id, i ordning. Portad från scrape_dialer_queue, men per bolag.
@@ -50,7 +49,7 @@ export async function getQueueIds(orgId: string, userId: string, scope: DialerSc
     const seen = scope.mode === "new" ? "s.published" : visibleTo("$1");
     filt.push(`exists (select 1 from company_signals cs join suppliers s on s.id = cs.supplier_id and ${seen} where cs.company_id = c.id)`);
   }
-  if (scope.city) filt.push(`${CITY} ilike ${p(`%${scope.city}%`)}`);
+  if (scope.city) filt.push(`${CITY_SQL} ilike ${p(`%${scope.city}%`)}`);
   if (scope.outdatedOnly) filt.push(`c.site_outdated`);
   const filters = filt.join(" and ");
 
@@ -93,7 +92,7 @@ export async function getQueueIds(orgId: string, userId: string, scope: DialerSc
                or k.outcome not in ('no_answer','busy') or k.last_called_at >= ${ts})
      ),
      candidates as (
-       select c.id, c.phone, c.name, ${CITY} as city, c.first_seen_at, k.outcome
+       select c.id, c.phone, c.name, ${CITY_SQL} as city, c.first_seen_at, k.outcome
          from companies c
          left join contacts k on k.company_id = c.id and k.org_id = $1
         where c.phone is not null

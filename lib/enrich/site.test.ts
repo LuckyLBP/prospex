@@ -1,5 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { readCapped } from "./site";
+import { enrichDomain, readCapped } from "./site";
+
+describe("enrichDomain", () => {
+  it("identifies Prospex on both the homepage and the contact page", async () => {
+    const agents: (string | null)[] = [];
+    const site = await enrichDomain("tak.se", {
+      fetch: async (url, init) => {
+        agents.push(new Headers(init?.headers).get("User-Agent"));
+        const html = String(url).endsWith("/kontakt") ? "info@tak.se" : "<title>Tak AB</title>";
+        return new Response(html, { headers: { "Content-Type": "text/html" } });
+      },
+    });
+    expect(agents).toEqual(["Prospex/1.0 (+https://prospex.se)", "Prospex/1.0 (+https://prospex.se)"]);
+    expect(site).toMatchObject({ companyName: "Tak AB", email: "info@tak.se", error: null });
+  });
+
+  it("still reports a challenge as a failed visit", async () => {
+    const site = await enrichDomain("tak.se", {
+      fetch: async () => new Response('<meta http-equiv="refresh" content="0;/challenge">', { headers: { "Content-Type": "text/html" } }),
+    });
+    expect(site.error).toContain("robotkontroll");
+    expect(site.companyName).toBeNull();
+  });
+
+  it("does not copy another domain's details after a redirect", async () => {
+    const site = await enrichDomain("tak.se", {
+      fetch: async () => Object.defineProperty(
+        new Response("<title>Hosting AB</title>", { headers: { "Content-Type": "text/html" } }),
+        "url", { value: "https://parking.example/" },
+      ),
+    });
+    expect(site.error).toContain("annan domän");
+    expect(site.companyName).toBeNull();
+  });
+});
 
 // En sida i bitar om 100 kB, med en sidfot sist.
 const page = (kb: number) => {

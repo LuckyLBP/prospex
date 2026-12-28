@@ -1,3 +1,4 @@
+import { CITY_SQL } from "@/lib/enrich/city";
 import { pool } from "../db";
 import { visibleTo } from "../agencies/visible";
 import { readSiteAudit, siteIssues } from "../enrich/audit";
@@ -43,7 +44,7 @@ export async function getCards(orgId: string, ids: string[]): Promise<DialerCard
   const { rows } = await pool.query(
     `select c.id, c.name, c.phone, c.email, c.website, c.orgnr, c.site_audit, c.site_outdated,
             c.registry->'organisation' as org,
-            c.registry->'organisation'->'address'->>'city' as city,
+            ${CITY_SQL} as city,
             coalesce((select json_agg(json_build_object('supplier', s.name, 'logo', s.logo_path, 'kind', s.kind, 'icon', k.icon, 'names_brand', coalesce(k.names_brand, s.kind = 'supplier'), 'source_url', cs.source_url) order by (s.kind = 'supplier') desc, s.name)
                       from company_signals cs join suppliers s on s.id = cs.supplier_id and ${visibleTo("$1")} left join list_categories k on k.id = s.category_id
                       where cs.company_id = c.id), '[]') as signals,

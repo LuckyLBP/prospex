@@ -17,6 +17,7 @@
     "@solar-icons/react": "^2.3.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.3",
+    "@vercel/functions": "3.9.0",
     "@vercel/queue": "^0.8.0",
     "ai": "^7.0.133",
     "fflate": "^0.8.3",

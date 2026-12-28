@@ -34,6 +34,7 @@ describe("extractCompanyName", () => {
 
   it("returns null when there is nothing to read", () => {
     expect(extractCompanyName("<html><body>hej</body></html>")).toBeNull();
+    expect(extractCompanyName('<meta property="og:site_name" content="My WordPress"><title>Kontakt</title>')).toBeNull();
   });
 });
 

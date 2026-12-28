@@ -165,6 +165,31 @@ export async function upsertItems(supplierId: string, runId: string | null, item
   return { inserted: rows[0].inserted as number };
 }
 
+const MAX_STALE_RETRIES = 25;
+
+export async function finishCollect(runId: string, client?: PoolClient): Promise<"done"> {
+  // Bara vid stegbytet, aldrig vid återupptagning. Låt gamla misslyckanden
+  // som just hittats igen få en ny chans utan att köa om hela katalogen.
+  await (client ?? pool).query(
+    `with finished as (
+       update scrape_runs set stage = 'enrich', cursor = null
+       where id = $1 and stage = 'collect' and status = 'running'
+       returning id, supplier_id
+     ), retry as (
+       select c.id from finished r
+       join suppliers s on s.id = r.supplier_id and s.enrich_sites
+       join company_signals cs on cs.supplier_id = s.id and cs.source_run_id = r.id
+       join companies c on c.id = cs.company_id
+       where c.domain is not null and c.name is null and c.enrich_error is not null
+         and c.enriched_at < now() - interval '30 days'
+       order by c.enriched_at, c.id limit $2 for update of c skip locked
+     )
+     update companies c set enriched_at = null from retry where c.id = retry.id`,
+    [runId, MAX_STALE_RETRIES],
+  );
+  return "done";
+}
+
 /** Sätter tillbaka företag som misslyckades så att nästa körning försöker igen. Returnerar antal. */
 export async function requeueEnrichment(supplierId: string): Promise<number> {
   const r = await pool.query(

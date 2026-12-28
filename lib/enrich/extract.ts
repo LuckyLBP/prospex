@@ -31,7 +31,7 @@ const EMAIL_NOISE =
   /(\.(png|jpe?g|gif|svg|webp|css|js)$|sentry|wixpress|example\.(com|org)|@sentry|godaddy|squarespace|\.local$)/i;
 const ROLE_PREFIX = /^(info|kontakt|hej|hello|mail|order|bokning|boka)@/i;
 
-const GENERIC_TITLE = /^(hem|start|startsida|home|välkommen|welcome|index)$/i;
+const GENERIC_TITLE = /^(hem|start|startsida|home|välkommen|welcome|index|my wordpress|just another wordpress site|kontakt|kontakta oss|contact)$/i;
 
 /** Tags whose text would otherwise pollute the visible-text scan. */
 function stripNonContent(html: string): string {
@@ -119,7 +119,7 @@ function metaContent(html: string, property: string): string | null {
  */
 export function extractCompanyName(html: string): string | null {
   const siteName = metaContent(html, "og:site_name");
-  if (siteName) return clampName(siteName);
+  if (siteName && !GENERIC_TITLE.test(siteName)) return clampName(siteName);
 
   const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
   if (!title) return null;
@@ -131,7 +131,7 @@ export function extractCompanyName(html: string): string | null {
 
   if (segments.length === 0) return null;
   const named = segments.find((segment) => !GENERIC_TITLE.test(segment));
-  return clampName(named ?? segments[0]);
+  return named ? clampName(named) : null;
 }
 
 function clampName(value: string): string | null {
